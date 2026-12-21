@@ -1555,7 +1555,10 @@ struct MobilePlayerView: View {
     /// episode the other way (#1113). Full Screen is a circle of its own, apart, as in YouTube's and Bilibili's players
     /// (#1217, #1222). On a watch page the episodes are listed under the picture, so only Speed and Full Screen show.
     /// Under the seek bar; on a watch page, beside the time, where there is no room under it.
-    @ViewBuilder private var stepButtons: some View {
+    /// Full screen the two capsules part: the lists follow play at the left, the rest stay right.
+    private enum StepButtonsPart { case all, lists, settings }
+
+    @ViewBuilder private func stepButtons(_ part: StepButtonsPart = .all) -> some View {
         let next = inline ? nil : store.step(back: false, from: channel, session: session)
         // On a watch page the episodes are on the page itself.
         let episodes = !inline && PlayerEpisodesSheet.offered(for: channel, in: store)
@@ -1572,9 +1575,11 @@ struct MobilePlayerView: View {
         // Upright, a live channel's or a replay's list buttons keep only their symbols, or the row ran past the screen
         // (#4170).
         let tight = upright && (session.isLive || backToLive)
-        if lists || settings || toggleFullScreen != nil {
+        let showLists = part != .settings && lists
+        let showSettings = part != .lists && settings
+        if showLists || showSettings || (part != .lists && toggleFullScreen != nil) {
             HStack(spacing: 8) {
-                if lists {
+                if showLists {
                     // One glass capsule, as the top row's buttons (`chromeGroup`).
                     HStack(spacing: 0) {
                         if let next {
@@ -1635,8 +1640,8 @@ struct MobilePlayerView: View {
                     .chromeGroup()
                 }
                 // A row of their own: the lists at its start, the rest at its end.
-                if buttonsOwnRow { Spacer(minLength: 0) }
-                if settings {
+                if buttonsOwnRow && part == .all { Spacer(minLength: 0) }
+                if showSettings {
                     HStack(spacing: 0) {
                         if danmaku { danmakuButton }
                         if subtitles { subtitlesButton }
@@ -1645,7 +1650,7 @@ struct MobilePlayerView: View {
                     }
                     .chromeGroup()
                 }
-                if let toggleFullScreen {
+                if part != .lists, let toggleFullScreen {
                     let full = layout == .pageFullScreen
                     // The system's own full-screen arrows, as AVKit and Photos show them; filling the screen, they point inward.
                     Button(action: toggleFullScreen) {
@@ -1750,8 +1755,9 @@ struct MobilePlayerView: View {
                 Text(L10n.text("LIVE")).font(.caption.weight(.bold))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.red, in: Capsule())
+                stepButtons(.lists)
                 Spacer(minLength: 0)
-                stepButtons
+                stepButtons(.settings)
             }
         } else if session.hasTimeline {
             VStack(spacing: 8) {
@@ -1763,25 +1769,29 @@ struct MobilePlayerView: View {
                         leading: inline ? nil : AnyView(PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)),
                         marks: session.chapters.map(\.start), skipMarks: skipMarks, sliding: swipeOnBar,
                         slideStart: swipeOnBar ? swipeStart : nil,
-                        previewLength: inline ? SlideScrubBar.compactPreview : 160) { if inline { stepButtons } }
+                        previewLength: inline ? SlideScrubBar.compactPreview : 160) { if inline { stepButtons() } }
                     // Gone mid-drag (the next episode began): what made way for the frame comes back.
                     .onDisappear { scrubbingBar = false }
-                // Under the bar: play at the left end, and at the right end Next, Episodes,
-                // Danmaku, Subtitles, Speed and Full Screen. Upright the buttons already had a
-                // row of their own there; sideways they used to sit over the bar's right end,
-                // beside the logo. A watch page's inline player keeps play in the middle and
-                // the buttons beside the time, where there is no room under the bar.
+                // Under the bar: play at the left end with Next and Episodes following it, and
+                // at the right end Danmaku, Subtitles, Speed and Full Screen. Upright the
+                // buttons already had a row of their own there; sideways they used to sit over
+                // the bar's right end, beside the logo. A watch page's inline player keeps
+                // play in the middle and the buttons beside the time, where there is no room
+                // under the bar.
                 if buttonsOwnRow {
                     HStack(spacing: 8) {
                         playButton(size: 36)
-                        stepButtons
+                        stepButtons(.lists)
+                        Spacer(minLength: 0)
+                        stepButtons(.settings)
                     }
                     .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 } else if !inline {
-                    HStack(spacing: 0) {
+                    HStack(spacing: 8) {
                         playButton(size: 48)
+                        stepButtons(.lists)
                         Spacer(minLength: 0)
-                        stepButtons
+                        stepButtons(.settings)
                     }
                     .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 }
@@ -1805,14 +1815,16 @@ struct MobilePlayerView: View {
                     ReplayProgressBar(session: session, duration: duration, hold: hold)
                     HStack(spacing: 8) {
                         if !inline { playButton(size: 36) }
-                        stepButtons
+                        stepButtons(.lists)
+                        Spacer(minLength: 0)
+                        stepButtons(.settings)
                     }
                 }
             } else {
                 HStack(alignment: .bottom, spacing: 12) {
                     if !inline { playButton(size: 44) }
                     ReplayProgressBar(session: session, duration: duration, hold: hold)
-                    stepButtons
+                    stepButtons()
                 }
             }
         } else if buttonsOwnRow {
@@ -1823,7 +1835,9 @@ struct MobilePlayerView: View {
                 HStack(spacing: 8) {
                     // Play's place, kept empty while loading, as it was in the middle.
                     Color.clear.frame(width: 36, height: 36)
-                    stepButtons
+                    stepButtons(.lists)
+                    Spacer(minLength: 0)
+                    stepButtons(.settings)
                 }
             }
         } else if inline {
@@ -1831,7 +1845,7 @@ struct MobilePlayerView: View {
             // them, at its height, so they neither drop nor jump when the bar arrives (#5364).
             HStack(alignment: .top) {
                 Spacer(minLength: 0)
-                stepButtons
+                stepButtons()
             }
             .frame(height: SeekBar<EmptyView>.height, alignment: .top)
         } else {
@@ -1839,11 +1853,12 @@ struct MobilePlayerView: View {
             // be, so they neither drop nor jump when it arrives (#5364).
             VStack(spacing: 8) {
                 Color.clear.frame(height: SeekBar<EmptyView>.height)
-                HStack(spacing: 0) {
+                HStack(spacing: 8) {
                     // Play's place, kept empty while loading, as it was in the middle.
                     Color.clear.frame(width: 48, height: 48)
+                    stepButtons(.lists)
                     Spacer(minLength: 0)
-                    stepButtons
+                    stepButtons(.settings)
                 }
             }
         }
