@@ -60,12 +60,16 @@ FFI="$WORK/libffi-$TARGET-3.4.8/install"
 cd "$SOURCE"
 # -arch arm64 is explicit: on an Intel build Mac clang otherwise defaults
 # to x86_64 and configure's compiler test cannot link against the iOS
-# sysroot (run 50799753801).
+# sysroot (run 50799753801). CPP/CXXCPP need it too, or autoconf's
+# preprocessor test fails against the iOS SDK headers and falls back to
+# /lib/cpp (run 50802964607).
 sh configure --with-conf-name="$CONF" --disable-warnings-as-errors \
   --openjdk-target=aarch64-macos-ios --with-jvm-variants=zero --with-boot-jdk="$BOOT" \
   --with-libffi-include="$FFI/include" --with-libffi-lib="$FFI/lib" \
   --with-cups-include="$SUPPORT/cups-2.3.6" --with-sysroot="$SYSROOT" \
-  --with-extra-cflags="-arch arm64 $MINIMUM" --with-extra-cxxflags="-arch arm64 $MINIMUM" --with-extra-ldflags="-arch arm64 $MINIMUM"
+  --with-extra-cflags="-arch arm64 $MINIMUM" --with-extra-cxxflags="-arch arm64 $MINIMUM" --with-extra-ldflags="-arch arm64 $MINIMUM" \
+  CPP="clang -E -arch arm64 -isysroot $SYSROOT $MINIMUM" \
+  CXXCPP="clang++ -E -arch arm64 -isysroot $SYSROOT $MINIMUM"
 # Keep java-only targets separate: OpenJDK otherwise skips native prerequisites
 # for the entire make invocation, including static-libs-image.
 make CONF="$CONF" JOBS="${JOBS:-4}" hotspot-static-libs java.base-static-libs java.management-static-libs
