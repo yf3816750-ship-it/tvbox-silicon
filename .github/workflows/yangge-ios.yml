@@ -39,6 +39,9 @@ jobs:
           Scripts/build-apple-sherpa-onnx.sh
           Scripts/build-apple-mpv.sh
           Scripts/build-apple-aether.sh
+          # project.yml's macOS target references build/ScriptHost and build/PythonHost;
+          # xcodegen validates every target, so the folders must exist even for iOS-only builds.
+          mkdir -p build/ScriptHost build/PythonHost
           xcodegen generate
 
       - name: Build unsigned iOS app
