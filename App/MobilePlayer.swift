@@ -1331,10 +1331,14 @@ struct MobilePlayerView: View {
     private var titleStatus: Bool { showsStatus && !inline && upright }
     private var upright: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
 
-    /// Over the seek bar, as in MiraPlay: the title's logo on the left and the video's tags on the right (#520).
+    /// Over the seek bar, as in MiraPlay: the video's tags on the right (#520). The title's logo
+    /// sits lower, where the time capsule sat over the seek bar (see `SeekBar.leading`); only
+    /// without a timeline, when there is no seek bar, does it stay up here.
     private var infoRow: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
+            if !session.hasTimeline {
+                PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
+            }
             Spacer(minLength: 0)
             if showsTags {
                 PlaybackBadges(session: session, active: chromeVisible) {
@@ -1743,6 +1747,9 @@ struct MobilePlayerView: View {
                 // Dragging holds the controls up itself (`hold`); a tap gesture here would compete with the scrubber's drag.
                 SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
                         splitTimes: true,
+                        // The title's logo where the time capsule sat, over the bar's left end;
+                        // a watch page's inline player has the title on the page, so none there.
+                        leading: inline ? nil : AnyView(PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)),
                         marks: session.chapters.map(\.start), skipMarks: skipMarks, sliding: swipeOnBar,
                         slideStart: swipeOnBar ? swipeStart : nil,
                         previewLength: inline ? SlideScrubBar.compactPreview : 160) { if !buttonsOwnRow { stepButtons } }
@@ -2019,6 +2026,9 @@ struct SeekBar<Accessory: View>: View {
     /// The position and the length at the two ends of the bar itself, instead of together in the capsule
     /// over its left end (the iPhone and iPad player; the Mac player keeps the capsule).
     var splitTimes = false
+    /// At the left of the row over the bar, where the time capsule sat: the title's logo on
+    /// iPhone and iPad. Taller than the row, it bottom-aligns there and grows upward.
+    var leading: AnyView?
     /// Where the chapters start, in seconds: the handle ticks as it crosses one (#1600).
     var marks: [Double] = []
     /// Where the intro ends and the outro starts while skipping is on (#4420): a small dot on the bar at each.
@@ -2091,12 +2101,13 @@ struct SeekBar<Accessory: View>: View {
         let held = drag != nil || sliding
         return VStack(alignment: .leading, spacing: 6) {
             // With split times the capsule over the bar only carries a slide's movement and the
-            // fine-scrubbing label; otherwise the row stays, empty, so the buttons beside it
-            // (the accessory) keep their place.
-            Group {
-                if splitTimes && !sliding && Self.fineLabel(fineness) == nil {
-                    Color.clear
-                } else {
+            // fine-scrubbing label, beside the logo where the capsule sat; otherwise the row
+            // stays, so the buttons beside it (the accessory) keep their place.
+            HStack(spacing: 12) {
+                if let leading {
+                    leading.frame(height: Self.timeRow, alignment: .bottomLeading)
+                }
+                if !(splitTimes && !sliding && Self.fineLabel(fineness) == nil) {
                     HStack(spacing: 8) {
                         if !splitTimes { Text(Self.format(value) + " / " + Self.format(duration)) }
                         if sliding, let slideStart {
@@ -2109,6 +2120,7 @@ struct SeekBar<Accessory: View>: View {
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .playerSurface(.regular, in: Capsule())
                 }
+                Spacer(minLength: 0)
             }
             .frame(height: Self.timeRow)
             .accessibilityHidden(true)
