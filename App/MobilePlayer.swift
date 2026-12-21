@@ -1742,6 +1742,7 @@ struct MobilePlayerView: View {
             VStack(spacing: 8) {
                 // Dragging holds the controls up itself (`hold`); a tap gesture here would compete with the scrubber's drag.
                 SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
+                        splitTimes: true,
                         marks: session.chapters.map(\.start), skipMarks: skipMarks, sliding: swipeOnBar,
                         slideStart: swipeOnBar ? swipeStart : nil,
                         previewLength: inline ? SlideScrubBar.compactPreview : 160) { if !buttonsOwnRow { stepButtons } }
@@ -2015,6 +2016,9 @@ struct SeekBar<Accessory: View>: View {
     let moving: Bool
     let hold: (Bool) -> Void
     let sought: () -> Void
+    /// The position and the length at the two ends of the bar itself, instead of together in the capsule
+    /// over its left end (the iPhone and iPad player; the Mac player keeps the capsule).
+    var splitTimes = false
     /// Where the chapters start, in seconds: the handle ticks as it crosses one (#1600).
     var marks: [Double] = []
     /// Where the intro ends and the outro starts while skipping is on (#4420): a small dot on the bar at each.
@@ -2078,45 +2082,73 @@ struct SeekBar<Accessory: View>: View {
     private func content(_ position: Double, width: CGFloat) -> some View {
         let duration = clock.duration
         let value = min(max(0, position), duration)
-        let x = duration > 0 ? width * value / duration : 0
+        // Split times sit at the bar's two ends, so the bar itself is narrower by their fixed widths
+        // (fixed, so it doesn't jump when the position gains a digit) and the gaps beside them.
+        let sideWidth: CGFloat = splitTimes ? (duration >= 3600 ? 58 : 42) : 0
+        let barWidth = max(0, width - (splitTimes ? sideWidth * 2 + 20 : 0))
+        let barLeading: CGFloat = splitTimes ? sideWidth + 10 : 0
+        let x = duration > 0 ? barWidth * value / duration : 0
         let held = drag != nil || sliding
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(Self.format(value) + " / " + Self.format(duration))
-                if sliding, let slideStart {
-                    let moved = value - slideStart
-                    Text((moved < 0 ? "\u{2212}" : "+") + Self.format(abs(moved))).foregroundStyle(.white.opacity(0.75))
+            // With split times the capsule over the bar only carries a slide's movement and the
+            // fine-scrubbing label; otherwise the row stays, empty, so the buttons beside it
+            // (the accessory) keep their place.
+            Group {
+                if splitTimes && !sliding && Self.fineLabel(fineness) == nil {
+                    Color.clear
+                } else {
+                    HStack(spacing: 8) {
+                        if !splitTimes { Text(Self.format(value) + " / " + Self.format(duration)) }
+                        if sliding, let slideStart {
+                            let moved = value - slideStart
+                            Text((moved < 0 ? "\u{2212}" : "+") + Self.format(abs(moved))).foregroundStyle(.white.opacity(0.75))
+                        }
+                        if let speed = Self.fineLabel(fineness) { Text(speed).foregroundStyle(.white.opacity(0.75)) }
+                    }
+                    .font(.footnote.monospacedDigit().weight(.medium))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .playerSurface(.regular, in: Capsule())
                 }
-                if let speed = Self.fineLabel(fineness) { Text(speed).foregroundStyle(.white.opacity(0.75)) }
             }
-            .font(.footnote.monospacedDigit().weight(.medium))
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .playerSurface(.regular, in: Capsule())
             .frame(height: Self.timeRow)
             .accessibilityHidden(true)
-            ZStack(alignment: .leading) {
-                // The played part is an overlay, so it never sizes the bar: at the very end it is the bar's whole
-                // measured width, and as a child it held the bar (and the watch page around it) at the landscape
-                // width after leaving Full Screen (#1008).
-                Capsule().fill(.white.opacity(0.25)).frame(height: held ? 6 : 4)
-                    .overlay {
-                        BufferedTrack(ranges: clock.bufferedRanges, duration: duration).fill(.white.opacity(0.65))
-                            .clipShape(Capsule()).allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                    .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(0, x)) }
-                ProgressBarMark.marks(skipMarks, duration: duration, width: width)
-                Circle().fill(.white)
-                    .frame(width: held ? 24 : 14, height: held ? 24 : 14)
-                    .shadow(color: .black.opacity(0.35), radius: 3)
-                    .offset(x: x - (held ? 12 : 7))
+            HStack(spacing: 10) {
+                if splitTimes {
+                    Text(Self.format(value))
+                        .font(.footnote.monospacedDigit().weight(.medium))
+                        .frame(width: sideWidth, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+                ZStack(alignment: .leading) {
+                    // The played part is an overlay, so it never sizes the bar: at the very end it is the bar's whole
+                    // measured width, and as a child it held the bar (and the watch page around it) at the landscape
+                    // width after leaving Full Screen (#1008).
+                    Capsule().fill(.white.opacity(0.25)).frame(height: held ? 6 : 4)
+                        .overlay {
+                            BufferedTrack(ranges: clock.bufferedRanges, duration: duration).fill(.white.opacity(0.65))
+                                .clipShape(Capsule()).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                        .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(0, x)) }
+                    ProgressBarMark.marks(skipMarks, duration: duration, width: barWidth)
+                    Circle().fill(.white)
+                        .frame(width: held ? 24 : 14, height: held ? 24 : 14)
+                        .shadow(color: .black.opacity(0.35), radius: 3)
+                        .offset(x: x - (held ? 12 : 7))
+                }
+                .frame(maxWidth: .infinity, minHeight: 32)
+                .contentShape(Rectangle())
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { changed($0, value: value, duration: duration) }
+                    .onEnded { ended($0) })
+                .animation(.spring(duration: 0.3, bounce: 0.3), value: held)
+                if splitTimes {
+                    Text(Self.format(duration))
+                        .font(.footnote.monospacedDigit().weight(.medium))
+                        .frame(width: sideWidth, alignment: .leading)
+                        .accessibilityHidden(true)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 32)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { changed($0, value: value, duration: duration) }
-                .onEnded { ended($0) })
-            .animation(.spring(duration: 0.3, bounce: 0.3), value: held)
         }
         // The frame at the finger, above the time, centred on the handle and kept on screen.
         .overlay(alignment: .topLeading) {
@@ -2129,7 +2161,7 @@ struct SeekBar<Accessory: View>: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8), lineWidth: 1))
                     .shadow(color: .black.opacity(0.4), radius: 6)
-                    .offset(x: min(max(0, x - size.width / 2), max(0, width - size.width)), y: -size.height - 8)
+                    .offset(x: min(max(0, barLeading + x - size.width / 2), max(0, width - size.width)), y: -size.height - 8)
                     .transition(.opacity)
                     .allowsHitTesting(false)
             }
