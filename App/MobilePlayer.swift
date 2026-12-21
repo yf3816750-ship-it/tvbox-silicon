@@ -1350,12 +1350,11 @@ struct MobilePlayerView: View {
     private var screenButtons: some View {
         HStack(spacing: 0) {
             if statusBadge { PlayerStatusBadge() }
-            toolbar
+            // The five glyphs sit one point lower than the OK build, badge or no badge;
+            // the time-and-battery badge itself stays where it was.
+            toolbar.offset(y: 1)
         }
         .chromeGroup()
-        // Without the time-and-battery badge the glyphs hang below the title's baseline;
-        // lift the group so their bottoms line up with the title's. With the badge, as before.
-        .offset(y: statusBadge ? 0 : 2)
     }
 
     /// The time and battery at the start of the full-screen buttons (#996): on iPad, and on an iPhone held sideways.
