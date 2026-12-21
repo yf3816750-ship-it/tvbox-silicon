@@ -37,7 +37,7 @@ jobs:
         # device build died with "Unable to find destination
         # generic/platform=iOS" after Prepare finally passed (run
         # 50817637360). Download it up front so that failure is fast.
-        run: sudo xcodebuild -downloadPlatform iOS
+        run: xcodebuild -downloadPlatform iOS
 
       - name: Install build tools
         # Maven is preinstalled on the Intel runner; asking brew for it
