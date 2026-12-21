@@ -2233,7 +2233,7 @@ struct SeekBar<Accessory: View>: View {
             // stays, so the buttons beside it (the accessory) keep their place.
             HStack(spacing: 12) {
                 if let leading {
-                    leading.frame(height: Self.timeRow, alignment: .bottomLeading)
+                    leading.frame(height: Self.timeRow, alignment: .bottomLeading).offset(y: splitTimes ? -8 : 0)
                 }
                 if !(splitTimes && !sliding && Self.fineLabel(fineness) == nil) {
                     HStack(spacing: 8) {
