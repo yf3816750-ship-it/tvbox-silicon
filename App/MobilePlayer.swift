@@ -1355,7 +1355,7 @@ struct MobilePlayerView: View {
         .chromeGroup()
         // Without the time-and-battery badge the glyphs hang below the title's baseline;
         // lift the group so their bottoms line up with the title's. With the badge, as before.
-        .offset(y: statusBadge ? 0 : -6)
+        .offset(y: statusBadge ? 0 : 6)
     }
 
     /// The time and battery at the start of the full-screen buttons (#996): on iPad, and on an iPhone held sideways.
