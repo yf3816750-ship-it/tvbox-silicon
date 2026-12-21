@@ -25,8 +25,15 @@ fetch() {
   echo "$digest  $destination" | shasum -a 256 -c -
 }
 if [ ! -x "$BOOT/bin/java" ]; then
-  fetch 'https://github.com/adoptium/temurin26-binaries/releases/download/jdk-26.0.2.1%2B1/OpenJDK26U-jdk_aarch64_mac_hotspot_26.0.2.1_1.tar.gz' \
-    "$WORK/boot-jdk.tar.gz" 8c77a069a150c5b1c80280269ba062463053ebb7619ddef38dcfe3921fc60bdd
+  # The boot JDK runs on the build Mac, so match its arch (the target is
+  # arm64 iOS either way); Intel Macs cross-compile fine.
+  case "$(uname -m)" in
+    arm64) BOOT_ARCH=aarch64; BOOT_SHA=8c77a069a150c5b1c80280269ba062463053ebb7619ddef38dcfe3921fc60bdd ;;
+    x86_64) BOOT_ARCH=x64; BOOT_SHA=e1b58af4ef2089f6de66bdadd5c77a661adfad8340d5b8e19771a76ab5f02188 ;;
+    *) echo "Unsupported build Mac arch: $(uname -m)" >&2; exit 2 ;;
+  esac
+  fetch "https://github.com/adoptium/temurin26-binaries/releases/download/jdk-26.0.2.1%2B1/OpenJDK26U-jdk_${BOOT_ARCH}_mac_hotspot_26.0.2.1_1.tar.gz" \
+    "$WORK/boot-jdk.tar.gz" "$BOOT_SHA"
   mkdir -p "$WORK/boot-jdk"
   tar -xzf "$WORK/boot-jdk.tar.gz" -C "$WORK/boot-jdk"
 fi

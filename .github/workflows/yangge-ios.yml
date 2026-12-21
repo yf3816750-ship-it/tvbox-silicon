@@ -8,13 +8,16 @@ permissions:
 
 jobs:
   build-ios:
-    # Must stay on macos-latest (macOS 26 / Xcode 26): the patched mpv
-    # vo_avfoundation.m calls CVImageBufferGetColorSpace, which the
-    # macos-15 runner's Xcode 16.4 SDK does not declare (verified
-    # 2026-12-21, screenshot run 50765599359 failed in Prepare).
-    # macos-latest runners were briefly not acquired that day; retry
-    # rather than downgrading the runner.
-    runs-on: macos-latest
+    # Needs macOS 26 / Xcode 26: the patched mpv vo_avfoundation.m calls
+    # CVImageBufferGetColorSpace, which the macos-15 runner's Xcode 16.4
+    # SDK does not declare (verified 2026-12-21, screenshot run
+    # 50765599359 failed in Prepare), and the app uses iOS 26 APIs.
+    # The arm64 macos-latest pool repeatedly failed to acquire a runner
+    # on 2026-12-21 (runs 50757722342, 50762370370, 50775975542), so the
+    # device build cross-compiles on the Intel macos-26 pool instead;
+    # everything here targets arm64 iOS regardless of host arch. The
+    # simulator screenshot workflow must stay arm64 (it runs the app).
+    runs-on: macos-26-intel
     timeout-minutes: 350
     # AetherEngine 7.83.1 does not compile under the runner's Xcode 26.6
     # (PerFrameBenchmark.swift: compiler unable to type-check in reasonable
