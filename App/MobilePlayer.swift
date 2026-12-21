@@ -1807,7 +1807,7 @@ struct MobilePlayerView: View {
                 stepButtons(.settings)
             }
         } else if session.hasTimeline {
-            VStack(spacing: 0) {
+            VStack(spacing: -4) {
                 // Dragging holds the controls up itself (`hold`); a tap gesture here would compete with the scrubber's drag.
                 SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
                         splitTimes: true,
@@ -2144,6 +2144,8 @@ struct SeekBar<Accessory: View>: View {
     static var timeRow: CGFloat { 36 }
     /// The whole bar: the time's row, the gap under it, and the bar's own row.
     static var height: CGFloat { timeRow + 6 + 32 }
+    /// Split times (iPhone/iPad): the rows sit closer, logo row to bar to buttons.
+    static var splitHeight: CGFloat { timeRow + 2 + 24 }
     let clock: PlayerClock
     /// Playing with the controls showing: the bar follows the player every frame.
     let moving: Bool
@@ -2212,7 +2214,7 @@ struct SeekBar<Accessory: View>: View {
         GeometryReader { proxy in
             content(position, width: proxy.size.width)
         }
-        .frame(height: Self.height)
+        .frame(height: splitTimes ? Self.splitHeight : Self.height)
     }
 
     private func content(_ position: Double, width: CGFloat) -> some View {
@@ -2225,7 +2227,7 @@ struct SeekBar<Accessory: View>: View {
         let barLeading: CGFloat = splitTimes ? sideWidth + 10 : 0
         let x = duration > 0 ? barWidth * value / duration : 0
         let held = drag != nil || sliding
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: splitTimes ? 2 : 6) {
             // With split times the capsule over the bar only carries a slide's movement and the
             // fine-scrubbing label, beside the logo where the capsule sat; otherwise the row
             // stays, so the buttons beside it (the accessory) keep their place.
@@ -2273,7 +2275,7 @@ struct SeekBar<Accessory: View>: View {
                         .shadow(color: .black.opacity(0.35), radius: 3)
                         .offset(x: x - (held ? 12 : 7))
                 }
-                .frame(maxWidth: .infinity, minHeight: 32)
+                .frame(maxWidth: .infinity, minHeight: splitTimes ? 24 : 32)
                 .contentShape(Rectangle())
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
                 .gesture(DragGesture(minimumDistance: 0)
