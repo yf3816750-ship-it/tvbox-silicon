@@ -2,9 +2,6 @@ name: Yangge iOS unsigned IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'yangge/**'
 
 permissions:
   contents: read
