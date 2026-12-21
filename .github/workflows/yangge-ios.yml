@@ -32,13 +32,12 @@ jobs:
           distribution: temurin
           java-version: '19'
 
-      - name: Install iOS platform
-        # The Intel runner's Xcode has no iOS platform component, so the
-        # device build died with "Unable to find destination
-        # generic/platform=iOS" after Prepare finally passed (run
-        # 50817637360). Download it up front so that failure is fast.
-        run: xcodebuild -downloadPlatform iOS
-
+      # No xcodebuild -downloadPlatform iOS step: the iOS 26.5 platform
+      # is already installed on this runner image (run 50856903697 found
+      # it in seconds), and the download command itself is flaky here,
+      # dying with "Unable to connect to simulator" exit 70 (runs
+      # 50848960522 with sudo, 50879882420 without). The check below
+      # fails fast if the SDK ever really is missing.
       - name: Check iOS SDK (fail fast)
         # Run 50856903697: the iOS 26.5 platform was already installed,
         # yet after the ~2h Prepare the scheme build still died with
