@@ -1,8 +1,25 @@
 diff --git a/unicorn-engine-sys-tci/CMakeLists.txt b/unicorn-engine-sys-tci/CMakeLists.txt
-index 4ba0e22..146b2cc 100644
+index 4ba0e22..0c19879 100644
 --- a/unicorn-engine-sys-tci/CMakeLists.txt
 +++ b/unicorn-engine-sys-tci/CMakeLists.txt
-@@ -288,7 +288,7 @@ else()
+@@ -199,7 +199,15 @@ else()
+             endif()
+         endif()
+     else()
+-        execute_process(COMMAND ${CMAKE_C_COMPILER} -dM -E -
++        # Probe the architecture we are building for, not the build machine:
++        # on an Intel Mac cross-compiling for arm64 Apple platforms a bare
++        # probe reports __x86_64__ and adds -m64 -mcx16, which clang then
++        # rejects for the arm64 target.
++        set(UC_PROBE_FLAGS "")
++        if(APPLE AND CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
++            set(UC_PROBE_FLAGS -arch arm64)
++        endif()
++        execute_process(COMMAND ${CMAKE_C_COMPILER} ${UC_PROBE_FLAGS} -dM -E -
+             INPUT_FILE /dev/null
+             OUTPUT_VARIABLE UC_COMPILER_MACRO)
+ 
+@@ -288,7 +296,7 @@ else()
          set(UNICORN_TARGET_ARCH "tci")
      endif()
  
@@ -11,7 +28,7 @@ index 4ba0e22..146b2cc 100644
      if(UNICORN_HAS_X86)
          set(EXTRA_CFLAGS "${EXTRA_CFLAGS}-DUNICORN_HAS_X86 ")
      endif()
-@@ -385,13 +385,27 @@ else()
+@@ -385,13 +393,27 @@ else()
      else()
          set(UNICORN_EXECUTION_MODE "--disable-interpreter")
      endif()
