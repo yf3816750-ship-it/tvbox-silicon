@@ -116,9 +116,13 @@ jobs:
         # bypasses destination matching and cross-compiles arm64.
         run: |
           set -o pipefail
+          # -derivedDataPath requires -scheme (run 50880185090 died on
+          # that after the full Prepare); with -target, point SYMROOT /
+          # OBJROOT at the same layout the Package step expects.
           xcodebuild -project TVBox.xcodeproj -target TVBox-iOS \
             -configuration Debug -sdk iphoneos \
-            -derivedDataPath build/DerivedData-ios \
+            SYMROOT="$PWD/build/DerivedData-ios/Build/Products" \
+            OBJROOT="$PWD/build/DerivedData-ios/Build/Intermediates.noindex" \
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64 \
             AETHER=0 \
