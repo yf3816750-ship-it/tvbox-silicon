@@ -1854,7 +1854,7 @@ struct MobilePlayerView: View {
                         withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
                         keepChrome()
                     }
-                    .frame(height: SeekBar<EmptyView>.timeRow, alignment: .bottomTrailing).offset(y: 5)
+                    .frame(height: SeekBar<EmptyView>.timeRow, alignment: .bottomTrailing)
                     .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 }
             }
@@ -2233,7 +2233,7 @@ struct SeekBar<Accessory: View>: View {
             // stays, so the buttons beside it (the accessory) keep their place.
             HStack(spacing: 12) {
                 if let leading {
-                    leading.frame(height: Self.timeRow, alignment: .bottomLeading).offset(y: splitTimes ? 5 : 0)
+                    leading.frame(height: Self.timeRow, alignment: .bottomLeading)
                 }
                 if !(splitTimes && !sliding && Self.fineLabel(fineness) == nil) {
                     HStack(spacing: 8) {
