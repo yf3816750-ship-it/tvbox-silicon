@@ -1266,6 +1266,7 @@ struct MobilePlayerView: View {
                 }
             }
             .padding(inline ? 8 : 16)
+            .ignoresSafeArea(.container, edges: !inline && verticalSizeClass == .compact ? .bottom : [])
             // Full screen, play sits at the bottom left, under the seek bar (see `bottomRow`);
             // only a watch page's inline player keeps it in the middle.
             if showsTransport && inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
@@ -1806,7 +1807,7 @@ struct MobilePlayerView: View {
                 stepButtons(.settings)
             }
         } else if session.hasTimeline {
-            VStack(spacing: 8) {
+            VStack(spacing: 0) {
                 // Dragging holds the controls up itself (`hold`); a tap gesture here would compete with the scrubber's drag.
                 SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
                         splitTimes: true,
@@ -1853,7 +1854,7 @@ struct MobilePlayerView: View {
                         withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
                         keepChrome()
                     }
-                    .frame(height: SeekBar<EmptyView>.timeRow, alignment: .trailing)
+                    .frame(height: SeekBar<EmptyView>.timeRow, alignment: .bottomTrailing)
                     .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 }
             }
