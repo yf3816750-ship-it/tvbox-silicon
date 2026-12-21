@@ -1265,7 +1265,7 @@ struct MobilePlayerView: View {
                     bottomRow
                 }
             }
-            .padding(inline ? 8 : 16)
+            .padding(.horizontal, inline ? 8 : 16).padding(.vertical, inline ? 8 : 6)
             .ignoresSafeArea(.container, edges: !inline && verticalSizeClass == .compact ? .bottom : [])
             // Full screen, play sits at the bottom left, under the seek bar (see `bottomRow`);
             // only a watch page's inline player keeps it in the middle.
