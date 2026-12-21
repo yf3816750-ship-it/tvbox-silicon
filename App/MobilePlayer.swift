@@ -1266,7 +1266,9 @@ struct MobilePlayerView: View {
                 }
             }
             .padding(inline ? 8 : 16)
-            if showsTransport { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
+            // Full screen, play sits at the bottom left, under the seek bar (see `bottomRow`);
+            // only a watch page's inline player keeps it in the middle.
+            if showsTransport && inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -1511,28 +1513,36 @@ struct MobilePlayerView: View {
 
     // MARK: Middle and bottom
 
-    /// The middle row: play/pause, with skip buttons beside it — unless two taps on a side already skip (#2061),
-    /// in which case the buttons would only duplicate the gesture. Inline, at the top of a watch page, the skip
-    /// buttons were left out entirely (#3207): smaller ones, as the play button already shrinks there.
+    /// Play/pause. Full screen it sits at the bottom left, under the seek bar, opposite the
+    /// episode and speed buttons, with no skip buttons beside it; a watch page's inline
+    /// player keeps it in the middle (`centerRow`).
+    private func playButton(size: CGFloat) -> some View {
+        Button { session.togglePlayback() } label: {
+            // Swapped as the music player's is.
+            Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
+        }
+            .buttonStyle(PlayerCircleStyle(size: size))
+            .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
+            .accessibilityIdentifier("player.playPause")
+            .simultaneousGesture(TapGesture().onEnded { keepChrome() })
+    }
+
+    /// The middle row, inline at the top of a watch page only: play/pause, with skip buttons
+    /// beside it — unless two taps on a side already skip (#2061), in which case the buttons
+    /// would only duplicate the gesture. Smaller there, as the play button already shrinks.
     private var centerRow: some View {
         HStack(spacing: 20) {
             if seekable && !tapsSkip {
                 let step = SkipInterval.seconds(skipInterval)
                 Button { session.skip(-step); sought() } label: { Image(systemName: SkipInterval.symbol(forward: false, seconds: step)) }
-                    .buttonStyle(PlayerCircleStyle(size: inline ? 40 : 52))
+                    .buttonStyle(PlayerCircleStyle(size: 40))
                     .accessibilityLabel(L10n.text("Back %@ seconds", String(Int(step))))
             }
-            Button { session.togglePlayback() } label: {
-                // Swapped as the music player's is.
-                Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
-            }
-                .buttonStyle(PlayerCircleStyle(size: inline ? 50 : 68))
-                .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
-                .accessibilityIdentifier("player.playPause")
+            playButton(size: 50)
             if seekable && !tapsSkip {
                 let step = SkipInterval.seconds(skipInterval)
                 Button { session.skip(step); sought() } label: { Image(systemName: SkipInterval.symbol(forward: true, seconds: step)) }
-                    .buttonStyle(PlayerCircleStyle(size: inline ? 40 : 52))
+                    .buttonStyle(PlayerCircleStyle(size: 40))
                     .accessibilityLabel(L10n.text("Forward %@ seconds", String(Int(step))))
             }
         }
@@ -1735,7 +1745,8 @@ struct MobilePlayerView: View {
 
     @ViewBuilder private var bottomRow: some View {
         if session.isLive {
-            HStack {
+            HStack(spacing: 12) {
+                if !inline { playButton(size: 44) }
                 Text(L10n.text("LIVE")).font(.caption.weight(.bold))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.red, in: Capsule())
@@ -1755,14 +1766,20 @@ struct MobilePlayerView: View {
                         previewLength: inline ? SlideScrubBar.compactPreview : 160) { if inline { stepButtons } }
                     // Gone mid-drag (the next episode began): what made way for the frame comes back.
                     .onDisappear { scrubbingBar = false }
-                // Under the bar, at its right end: Next, Episodes, Danmaku, Subtitles, Speed and
-                // Full Screen. Upright they already had a row of their own there; sideways they
-                // used to sit over the bar's right end, beside the logo. A watch page's inline
-                // player keeps them beside the time, where there is no room under the bar.
+                // Under the bar: play at the left end, and at the right end Next, Episodes,
+                // Danmaku, Subtitles, Speed and Full Screen. Upright the buttons already had a
+                // row of their own there; sideways they used to sit over the bar's right end,
+                // beside the logo. A watch page's inline player keeps play in the middle and
+                // the buttons beside the time, where there is no room under the bar.
                 if buttonsOwnRow {
-                    stepButtons.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
+                    HStack(spacing: 8) {
+                        playButton(size: 36)
+                        stepButtons
+                    }
+                    .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 } else if !inline {
                     HStack(spacing: 0) {
+                        playButton(size: 48)
                         Spacer(minLength: 0)
                         stepButtons
                     }
@@ -1786,10 +1803,14 @@ struct MobilePlayerView: View {
             if buttonsOwnRow {
                 VStack(spacing: 8) {
                     ReplayProgressBar(session: session, duration: duration, hold: hold)
-                    stepButtons
+                    HStack(spacing: 8) {
+                        if !inline { playButton(size: 36) }
+                        stepButtons
+                    }
                 }
             } else {
-                HStack(alignment: .bottom) {
+                HStack(alignment: .bottom, spacing: 12) {
+                    if !inline { playButton(size: 44) }
                     ReplayProgressBar(session: session, duration: duration, hold: hold)
                     stepButtons
                 }
@@ -1799,7 +1820,11 @@ struct MobilePlayerView: View {
             // neither drop nor jump when it arrives (#5364).
             VStack(spacing: 8) {
                 Color.clear.frame(height: SeekBar<EmptyView>.height)
-                stepButtons
+                HStack(spacing: 8) {
+                    // Play's place, kept empty while loading, as it was in the middle.
+                    Color.clear.frame(width: 36, height: 36)
+                    stepButtons
+                }
             }
         } else if inline {
             // Loading with no timeline yet (#2678): the buttons sit where the seek bar's time row will put
@@ -1815,6 +1840,8 @@ struct MobilePlayerView: View {
             VStack(spacing: 8) {
                 Color.clear.frame(height: SeekBar<EmptyView>.height)
                 HStack(spacing: 0) {
+                    // Play's place, kept empty while loading, as it was in the middle.
+                    Color.clear.frame(width: 48, height: 48)
                     Spacer(minLength: 0)
                     stepButtons
                 }
