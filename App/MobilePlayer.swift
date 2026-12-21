@@ -1255,7 +1255,9 @@ struct MobilePlayerView: View {
                 topRow
                 Spacer(minLength: 0)
                 if showsTransport {
-                    if !inline { infoRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
+                    // With a timeline the logo and the tags sit lower, in the row over the seek
+                    // bar (see `SeekBar.leading` and the badges overlay in `bottomRow`).
+                    if !inline && !session.hasTimeline { infoRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
                     bottomRow
                 } else if session.loading && !session.hasTimeline {
                     // The seek bar has nothing to seek yet, but the step buttons already work: show the
@@ -1331,14 +1333,12 @@ struct MobilePlayerView: View {
     private var titleStatus: Bool { showsStatus && !inline && upright }
     private var upright: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
 
-    /// Over the seek bar, as in MiraPlay: the video's tags on the right (#520). The title's logo
-    /// sits lower, where the time capsule sat over the seek bar (see `SeekBar.leading`); only
-    /// without a timeline, when there is no seek bar, does it stay up here.
+    /// Over the seek bar, as in MiraPlay: the title's logo on the left and the video's tags on
+    /// the right (#520). With a timeline both sit lower, in the row over the seek bar itself;
+    /// this row is for live and replay, which have no seek bar.
     private var infoRow: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            if !session.hasTimeline {
-                PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
-            }
+            PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
             Spacer(minLength: 0)
             if showsTags {
                 PlaybackBadges(session: session, active: chromeVisible) {
@@ -1766,6 +1766,19 @@ struct MobilePlayerView: View {
                         Spacer(minLength: 0)
                         stepButtons
                     }
+                    .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
+                }
+            }
+            // The video's tags at the right of the row over the bar, opposite the logo: the row
+            // the buttons under the bar emptied. An overlay, so the badges stay a button of
+            // their own, outside the seek bar's accessibility element.
+            .overlay(alignment: .topTrailing) {
+                if !inline && showsTags {
+                    PlaybackBadges(session: session, active: chromeVisible) {
+                        withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
+                        keepChrome()
+                    }
+                    .frame(height: SeekBar<EmptyView>.timeRow, alignment: .trailing)
                     .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 }
             }
