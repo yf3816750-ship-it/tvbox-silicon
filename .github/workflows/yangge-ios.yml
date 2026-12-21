@@ -10,6 +10,11 @@ jobs:
   build-ios:
     runs-on: macos-latest
     timeout-minutes: 350
+    # AetherEngine 7.83.1 does not compile under the runner's Xcode 26.6
+    # (PerFrameBenchmark.swift: compiler unable to type-check in reasonable
+    # time), so build without it; playback falls back to mpv.
+    env:
+      AETHER: '0'
     steps:
       - uses: actions/checkout@v4
 
