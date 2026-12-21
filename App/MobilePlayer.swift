@@ -1549,6 +1549,21 @@ struct MobilePlayerView: View {
         .simultaneousGesture(TapGesture().onEnded { keepChrome() })
     }
 
+    /// Back and forward by the chosen interval, after Next and Episodes in the bottom row.
+    /// Sideways only: upright, that row has no room for them beside play, the lists and the rest.
+    private var skipButtons: some View {
+        let step = SkipInterval.seconds(skipInterval)
+        return HStack(spacing: 8) {
+            Button { session.skip(-step); sought() } label: { Image(systemName: SkipInterval.symbol(forward: false, seconds: step)) }
+                .buttonStyle(PlayerCircleStyle(size: 36))
+                .accessibilityLabel(L10n.text("Back %@ seconds", String(Int(step))))
+            Button { session.skip(step); sought() } label: { Image(systemName: SkipInterval.symbol(forward: true, seconds: step)) }
+                .buttonStyle(PlayerCircleStyle(size: 36))
+                .accessibilityLabel(L10n.text("Forward %@ seconds", String(Int(step))))
+        }
+        .simultaneousGesture(TapGesture().onEnded { keepChrome() })
+    }
+
     /// The buttons by the seek bar (12-18): what is touched while watching, in two capsules. Next and the lists lead
     /// (Episodes, or a live channel's Channel List, Program Guide and Back to Live); Danmaku, Subtitles, Speed and Rotate
     /// follow. Previous is in the panel's tiles and the episode list: beside Next, a tap meant for one changed the
@@ -1772,8 +1787,9 @@ struct MobilePlayerView: View {
                         previewLength: inline ? SlideScrubBar.compactPreview : 160) { if inline { stepButtons() } }
                     // Gone mid-drag (the next episode began): what made way for the frame comes back.
                     .onDisappear { scrubbingBar = false }
-                // Under the bar: play at the left end with Next and Episodes following it, and
-                // at the right end Danmaku, Subtitles, Speed and Full Screen. Upright the
+                // Under the bar: play at the left end with Next, Episodes and the skip buttons
+                // following it, and at the right end Danmaku, Subtitles, Speed and Full Screen.
+                // Upright the
                 // buttons already had a row of their own there; sideways they used to sit over
                 // the bar's right end, beside the logo. A watch page's inline player keeps
                 // play in the middle and the buttons beside the time, where there is no room
@@ -1790,6 +1806,7 @@ struct MobilePlayerView: View {
                     HStack(spacing: 8) {
                         playButton(size: 48)
                         stepButtons(.lists)
+                        if seekable { skipButtons }
                         Spacer(minLength: 0)
                         stepButtons(.settings)
                     }
@@ -1857,6 +1874,8 @@ struct MobilePlayerView: View {
                     // Play's place, kept empty while loading, as it was in the middle.
                     Color.clear.frame(width: 48, height: 48)
                     stepButtons(.lists)
+                    // The skip buttons' place, likewise kept empty while loading.
+                    Color.clear.frame(width: 80, height: 36)
                     Spacer(minLength: 0)
                     stepButtons(.settings)
                 }
