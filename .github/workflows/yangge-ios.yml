@@ -19,7 +19,7 @@ jobs:
           java-version: '19'
 
       - name: Install build tools
-        run: brew install xcodegen maven uv
+        run: brew install xcodegen maven uv autoconf automake libtool
 
       - name: Prepare runtimes and libraries
         env:
