@@ -39,6 +39,24 @@ jobs:
         # 50817637360). Download it up front so that failure is fast.
         run: xcodebuild -downloadPlatform iOS
 
+      - name: Check iOS SDK (fail fast)
+        # Run 50856903697: the iOS 26.5 platform was already installed,
+        # yet after the ~2h Prepare the scheme build still died with
+        # "Supported platforms ... is empty" / only "Any Mac" as a
+        # destination on this Intel runner. Verify the iphoneos SDK is
+        # really usable up front, and log the destinations, so a broken
+        # platform fails in minutes instead of after Prepare.
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -showsdks
+          SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
+          echo "iphoneos SDK: $SDK_PATH"
+          test -d "$SDK_PATH"
+          ls "$(xcode-select -p)/Platforms" || true
+          xcodebuild -project TVBox.xcodeproj -scheme TVBox-iOS \
+            -showdestinations || true
+
       - name: Install build tools
         # Maven is preinstalled on the Intel runner; asking brew for it
         # pulls openjdk, which now requires arm64 and fails the step
@@ -92,12 +110,19 @@ jobs:
           xcodegen generate
 
       - name: Build unsigned iOS app
+        # Scheme + generic/platform=iOS destination resolution reports
+        # no iOS destination on the Intel runner even with the iOS
+        # platform installed (runs 50817637360, 50856903697), so build
+        # the target directly against the iphoneos SDK instead; that
+        # bypasses destination matching and cross-compiles arm64.
         run: |
           set -o pipefail
-          xcodebuild -project TVBox.xcodeproj -scheme TVBox-iOS \
-            -configuration Debug -destination 'generic/platform=iOS' \
+          xcodebuild -project TVBox.xcodeproj -target TVBox-iOS \
+            -configuration Debug -sdk iphoneos \
             -derivedDataPath build/DerivedData-ios \
             CODE_SIGNING_ALLOWED=NO \
+            ARCHS=arm64 \
+            AETHER=0 \
             YINGXIA_APP_ID=com.yangge.yingxia.ios \
             build 2>&1 | tee build/xcodebuild-ios.log
 
