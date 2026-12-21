@@ -1353,6 +1353,9 @@ struct MobilePlayerView: View {
             toolbar
         }
         .chromeGroup()
+        // The two-line status badge makes this group taller than Back's button, so its glyphs
+        // sat a touch high against the chevron; nudge the group down to line the bottoms up.
+        .offset(y: upright ? 0 : 3)
     }
 
     /// The time and battery at the start of the full-screen buttons (#996): on iPad, and on an iPhone held sideways.
