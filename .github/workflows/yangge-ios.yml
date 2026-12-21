@@ -33,7 +33,12 @@ jobs:
           java-version: '19'
 
       - name: Install build tools
-        run: brew install xcodegen maven uv autoconf automake libtool
+        # Maven is preinstalled on the Intel runner; asking brew for it
+        # pulls openjdk, which now requires arm64 and fails the step
+        # (run 50780315516). Only install it if mvn is actually missing.
+        run: |
+          brew install xcodegen uv autoconf automake libtool
+          command -v mvn >/dev/null || brew install maven
 
       - name: Prepare runtimes and libraries
         env:
