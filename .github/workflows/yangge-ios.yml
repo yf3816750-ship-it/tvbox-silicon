@@ -36,9 +36,35 @@ jobs:
         # Maven is preinstalled on the Intel runner; asking brew for it
         # pulls openjdk, which now requires arm64 and fails the step
         # (run 50780315516). Only install it if mvn is actually missing.
+        # Likewise brew has no Intel bottles for several of these on
+        # macOS 26 and falls back to multi-hour source builds (run
+        # 50782841304 sat in this step for ~1.5h), so skip anything the
+        # runner already has and fetch prebuilt xcodegen/uv binaries.
         run: |
-          brew install xcodegen uv autoconf automake libtool
+          set -euo pipefail
+          for tool in xcodegen uv autoconf automake libtoolize pkg-config cmake mvn; do
+            printf '%s: %s\n' "$tool" "$(command -v "$tool" || echo missing)"
+          done
+          if ! command -v xcodegen >/dev/null; then
+            curl -fsSL -o /tmp/xcodegen.zip \
+              https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+            unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-dist
+            sudo cp /tmp/xcodegen-dist/xcodegen/bin/xcodegen /usr/local/bin/
+            sudo cp -R /tmp/xcodegen-dist/xcodegen/share /usr/local/share/xcodegen-share 2>/dev/null || true
+          fi
+          if ! command -v uv >/dev/null; then
+            curl -fsSL -o /tmp/uv.tar.gz \
+              https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-apple-darwin.tar.gz
+            tar -xzf /tmp/uv.tar.gz -C /tmp
+            sudo cp /tmp/uv-x86_64-apple-darwin/uv /tmp/uv-x86_64-apple-darwin/uvx /usr/local/bin/
+          fi
+          command -v autoconf >/dev/null || brew install autoconf
+          command -v automake >/dev/null || brew install automake
+          command -v libtoolize >/dev/null || brew install libtool
+          command -v pkg-config >/dev/null || brew install pkg-config
+          command -v cmake >/dev/null || brew install cmake
           command -v mvn >/dev/null || brew install maven
+          xcodegen --version; uv --version
 
       - name: Prepare runtimes and libraries
         env:
