@@ -1,0 +1,76 @@
+name: Yangge iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'yangge/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '19'
+
+      - name: Install build tools
+        run: brew install xcodegen maven uv
+
+      - name: Prepare runtimes and libraries
+        env:
+          MPV_SLICES: ios
+        run: |
+          set -euo pipefail
+          Scripts/build-java-host.sh
+          Scripts/package-apple-runtime.sh ios
+          Scripts/build-apple-python.sh ios
+          Scripts/build-apple-ffmpeg.sh
+          Scripts/build-apple-libass.sh
+          Scripts/build-apple-sherpa-onnx.sh
+          Scripts/build-apple-mpv.sh
+          Scripts/build-apple-aether.sh
+          xcodegen generate
+
+      - name: Build unsigned iOS app
+        run: |
+          set -o pipefail
+          xcodebuild -project TVBox.xcodeproj -scheme TVBox-iOS \
+            -configuration Debug -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData-ios \
+            CODE_SIGNING_ALLOWED=NO \
+            YINGXIA_APP_ID=com.yangge.yingxia.ios \
+            build 2>&1 | tee build/xcodebuild-ios.log
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData-ios/Build/Products/Debug-iphoneos/TVBox-iOS.app"
+          test -d "$APP"
+          rm -rf build/Payload build/Yingxia-yangge-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          (cd build && zip -qry Yingxia-yangge-unsigned.ipa Payload)
+          ls -lh build/Yingxia-yangge-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Yingxia-yangge-unsigned-ipa
+          path: build/Yingxia-yangge-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-ios-log
+          path: build/xcodebuild-ios.log
+          if-no-files-found: ignore
