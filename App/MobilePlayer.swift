@@ -1294,6 +1294,31 @@ struct MobilePlayerView: View {
         }
     }
 
+    /// The title at the top: the video's name, then its episode in smaller, light-grey type
+    /// ("剧名 · 第12集"), so the name carries the row and the episode reads as a detail.
+    /// Without both parts it is the one name there is, as before.
+    @ViewBuilder private var playerTitle: some View {
+        if let context = channel.historyContext {
+            let video = context.videoName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let episode = EpisodeLabels.displayLabel(context.episodeName.trimmingCharacters(in: .whitespacesAndNewlines))
+            if !video.isEmpty && !episode.isEmpty && video.lowercased() != episode.lowercased() {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(video).font(.headline).lineLimit(1)
+                    Text(" · \(episode)")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1).fixedSize()
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(context.displayName)
+            } else {
+                Text(context.displayName).font(.headline).lineLimit(1)
+            }
+        } else {
+            Text(channel.name).font(.headline).lineLimit(1)
+        }
+    }
+
     private var screenTopRow: some View {
         PlayerTopBar {
             // The way out takes a touch that only comes near it (#1149): 64 points around its 44-point circle.
@@ -1306,7 +1331,7 @@ struct MobilePlayerView: View {
             // An iPhone held upright has the time and battery at the end of the title's row, where the status bar was:
             // in the buttons' capsule they'd push Back down beside the title.
             HStack(spacing: 12) {
-                Text(channel.historyContext?.displayName ?? channel.name).font(.headline).lineLimit(1)
+                playerTitle
                 if titleStatus { Spacer(minLength: 0); PlayerStatusBadge(grouped: false) }
             }
             .shadow(color: .black.opacity(0.6), radius: 4)
