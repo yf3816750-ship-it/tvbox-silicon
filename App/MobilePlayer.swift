@@ -1541,15 +1541,17 @@ struct MobilePlayerView: View {
     /// Play/pause. Full screen it sits at the bottom left, under the seek bar, opposite the
     /// episode and speed buttons, with no skip buttons beside it; a watch page's inline
     /// player keeps it in the middle (`centerRow`).
-    private func playButton(size: CGFloat) -> some View {
-        Button { session.togglePlayback() } label: {
+    // Type-erased: with the buttons split across the bottom row, the nested opaque types
+    // overflowed the stack demangling their metadata on entering the player.
+    private func playButton(size: CGFloat) -> AnyView {
+        AnyView(Button { session.togglePlayback() } label: {
             // Swapped as the music player's is.
             Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
         }
             .buttonStyle(PlayerCircleStyle(size: size))
             .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
             .accessibilityIdentifier("player.playPause")
-            .simultaneousGesture(TapGesture().onEnded { keepChrome() })
+            .simultaneousGesture(TapGesture().onEnded { keepChrome() }))
     }
 
     /// The middle row, inline at the top of a watch page only: play/pause, with skip buttons
@@ -1576,9 +1578,9 @@ struct MobilePlayerView: View {
 
     /// Back and forward by the chosen interval, after Next and Episodes in the bottom row.
     /// Sideways only: upright, that row has no room for them beside play, the lists and the rest.
-    private var skipButtons: some View {
+    private var skipButtons: AnyView {
         let step = SkipInterval.seconds(skipInterval)
-        return HStack(spacing: 8) {
+        return AnyView(HStack(spacing: 8) {
             Button { session.skip(-step); sought() } label: { Image(systemName: SkipInterval.symbol(forward: false, seconds: step)) }
                 .buttonStyle(PlayerCircleStyle(size: 36))
                 .accessibilityLabel(L10n.text("Back %@ seconds", String(Int(step))))
@@ -1586,7 +1588,7 @@ struct MobilePlayerView: View {
                 .buttonStyle(PlayerCircleStyle(size: 36))
                 .accessibilityLabel(L10n.text("Forward %@ seconds", String(Int(step))))
         }
-        .simultaneousGesture(TapGesture().onEnded { keepChrome() })
+        .simultaneousGesture(TapGesture().onEnded { keepChrome() }))
     }
 
     /// The buttons by the seek bar (12-18): what is touched while watching, in two capsules. Next and the lists lead
@@ -1598,7 +1600,9 @@ struct MobilePlayerView: View {
     /// Full screen the two capsules part: the lists follow play at the left, the rest stay right.
     private enum StepButtonsPart { case all, lists, settings }
 
-    @ViewBuilder private func stepButtons(_ part: StepButtonsPart = .all) -> some View {
+    private func stepButtons(_ part: StepButtonsPart = .all) -> AnyView { AnyView(stepButtonsContent(part)) }
+
+    @ViewBuilder private func stepButtonsContent(_ part: StepButtonsPart = .all) -> some View {
         let next = inline ? nil : store.step(back: false, from: channel, session: session)
         // On a watch page the episodes are on the page itself.
         let episodes = !inline && PlayerEpisodesSheet.offered(for: channel, in: store)
@@ -1788,7 +1792,9 @@ struct MobilePlayerView: View {
         .accessibilityIdentifier("player.speed")
     }
 
-    @ViewBuilder private var bottomRow: some View {
+    private var bottomRow: AnyView { AnyView(bottomRowContent) }
+
+    @ViewBuilder private var bottomRowContent: some View {
         if session.isLive {
             HStack(spacing: 12) {
                 if !inline { playButton(size: 44) }
