@@ -1544,7 +1544,7 @@ struct MobilePlayerView: View {
     /// follow. Previous is in the panel's tiles and the episode list: beside Next, a tap meant for one changed the
     /// episode the other way (#1113). Full Screen is a circle of its own, apart, as in YouTube's and Bilibili's players
     /// (#1217, #1222). On a watch page the episodes are listed under the picture, so only Speed and Full Screen show.
-    /// Beside the time while there is room; on an iPhone held upright, a row of their own under the seek bar.
+    /// Under the seek bar; on a watch page, beside the time, where there is no room under it.
     @ViewBuilder private var stepButtons: some View {
         let next = inline ? nil : store.step(back: false, from: channel, session: session)
         // On a watch page the episodes are on the page itself.
@@ -1752,11 +1752,21 @@ struct MobilePlayerView: View {
                         leading: inline ? nil : AnyView(PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)),
                         marks: session.chapters.map(\.start), skipMarks: skipMarks, sliding: swipeOnBar,
                         slideStart: swipeOnBar ? swipeStart : nil,
-                        previewLength: inline ? SlideScrubBar.compactPreview : 160) { if !buttonsOwnRow { stepButtons } }
+                        previewLength: inline ? SlideScrubBar.compactPreview : 160) { if inline { stepButtons } }
                     // Gone mid-drag (the next episode began): what made way for the frame comes back.
                     .onDisappear { scrubbingBar = false }
+                // Under the bar, at its right end: Next, Episodes, Danmaku, Subtitles, Speed and
+                // Full Screen. Upright they already had a row of their own there; sideways they
+                // used to sit over the bar's right end, beside the logo. A watch page's inline
+                // player keeps them beside the time, where there is no room under the bar.
                 if buttonsOwnRow {
                     stepButtons.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
+                } else if !inline {
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        stepButtons
+                    }
+                    .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 }
             }
         } else if let duration = session.replayProgressDuration {
@@ -1778,7 +1788,7 @@ struct MobilePlayerView: View {
                 Color.clear.frame(height: SeekBar<EmptyView>.height)
                 stepButtons
             }
-        } else {
+        } else if inline {
             // Loading with no timeline yet (#2678): the buttons sit where the seek bar's time row will put
             // them, at its height, so they neither drop nor jump when the bar arrives (#5364).
             HStack(alignment: .top) {
@@ -1786,6 +1796,16 @@ struct MobilePlayerView: View {
                 stepButtons
             }
             .frame(height: SeekBar<EmptyView>.height, alignment: .top)
+        } else {
+            // Loading with no timeline yet (#2678): the buttons sit under where the seek bar will
+            // be, so they neither drop nor jump when it arrives (#5364).
+            VStack(spacing: 8) {
+                Color.clear.frame(height: SeekBar<EmptyView>.height)
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    stepButtons
+                }
+            }
         }
     }
 
