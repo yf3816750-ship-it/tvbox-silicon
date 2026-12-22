@@ -334,6 +334,9 @@ targets:
       # and JNI entry points with dlsym; keep the global ones that -export_dynamic exports.
       STRIP_STYLE: non-global
       ARCHS: arm64
+      # Explicit: the Intel cloud build (run 50905863326) resolved an empty
+      # product name and died on 'Multiple commands produce .../.app'.
+      PRODUCT_NAME: TVBox-iOS
       # The app's bundle ID; its widget extension's is this plus .widgets. Yingxia Beta and Pro set YINGXIA_APP_ID, never
       # PRODUCT_BUNDLE_IDENTIFIER, which would give the extension the app's ID too (Scripts/testflight-upload.sh).
       YINGXIA_APP_ID: com.jo32.yingxia.ios
