@@ -27,10 +27,14 @@ diff --git a/unicorn-engine-sys-tci/qemu/configure b/unicorn-engine-sys-tci/qemu
 index 608334b..ea2c47d 100755
 --- a/unicorn-engine-sys-tci/qemu/configure
 +++ b/unicorn-engine-sys-tci/qemu/configure
-@@ -603,7 +603,7 @@ Darwin)
-     QEMU_CFLAGS="-arch x86_64 $QEMU_CFLAGS"
-     QEMU_LDFLAGS="-arch x86_64 $QEMU_LDFLAGS"
-   fi
+@@ -601,9 +601,5 @@ Darwin)
+   bsd="yes"
+   darwin="yes"
+   LDFLAGS_SHARED="-bundle -undefined dynamic_lookup"
+-  if [ "$cpu" = "x86_64" ] ; then
+-    QEMU_CFLAGS="-arch x86_64 $QEMU_CFLAGS"
+-    QEMU_LDFLAGS="-arch x86_64 $QEMU_LDFLAGS"
+-  fi
 -  QEMU_LDFLAGS="-framework CoreFoundation -framework IOKit $QEMU_LDFLAGS"
 +  QEMU_LDFLAGS="-framework CoreFoundation $QEMU_LDFLAGS"
    libs_softmmu="-F/System/Library/Frameworks -framework -framework IOKit $libs_softmmu"
