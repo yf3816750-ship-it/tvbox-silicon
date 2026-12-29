@@ -11,7 +11,12 @@ index 4ba0e22..ade9a6e 100644
      if(UNICORN_HAS_X86)
          set(EXTRA_CFLAGS "${EXTRA_CFLAGS}-DUNICORN_HAS_X86 ")
      endif()
-@@ -391,7 +391,11 @@ else()
+@@ -388,10 +388,15 @@ else()
+     endif()
+     execute_process(COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/qemu/configure
+         --cc=${CMAKE_C_COMPILER}
++        --cpu=aarch64
+         ${EXTRA_CFLAGS}
          ${TARGET_LIST}
          ${UNICORN_EXECUTION_MODE}
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
