@@ -696,7 +696,7 @@ struct WatchNowTVCategoryRail: View {
                     // The Mac's Watch Now hero is wide like Apple TV's: TMDB's landscape backdrop when there is one, so
                     // the carousel shows the whole picture (#6795); else the title's own cover (`wideCover`).
                     let paint: DiscoverPaint? = if let backdrop = details?.backdrop {
-                        await DiscoverPainter.shared.paint(backdrop)
+                        await DiscoverPainter.shared.paint(backdrop, clearFoot: true)
                     } else {
                         await Self.wideCover(details: details, context: entry.context)
                     }
@@ -705,13 +705,13 @@ struct WatchNowTVCategoryRail: View {
                     // landscape thumbnail is far shorter there than a poster: only its lowest third blurs and fades.
                     // An iPad's hero is wide, as the Mac's.
                     let paint: DiscoverPaint? = if wide, let backdrop = details?.backdrop {
-                        await DiscoverPainter.shared.paint(backdrop)
+                        await DiscoverPainter.shared.paint(backdrop, clearFoot: true)
                     } else if wide {
                         await Self.wideCover(details: details, context: entry.context)
                     } else if let poster = details?.heroPoster ?? details?.poster {
-                        await DiscoverPainter.shared.paint(poster)
+                        await DiscoverPainter.shared.paint(poster, clearFoot: true)
                     } else if let poster = entry.context.poster {
-                        await DiscoverPainter.shared.paint(poster, headers: entry.context.posterHeaders ?? [:], shortFootWhenWide: Self.portraitHero)
+                        await DiscoverPainter.shared.paint(poster, headers: entry.context.posterHeaders ?? [:], shortFootWhenWide: Self.portraitHero, clearFoot: true)
                     } else { nil }
                     #endif
                     return (entry.id, details, paint)
@@ -733,10 +733,10 @@ struct WatchNowTVCategoryRail: View {
     /// as before #6799. The soft poster that change used blurred a landscape cover into a bare gradient.
     private nonisolated static func wideCover(details: TMDBMatch.Details?, context: PlaybackHistoryContext) async -> DiscoverPaint? {
         let own: DiscoverPaint? = if let poster = context.poster {
-            await DiscoverPainter.shared.paint(poster, headers: context.posterHeaders ?? [:])
+            await DiscoverPainter.shared.paint(poster, headers: context.posterHeaders ?? [:], clearFoot: true)
         } else { nil }
         if let own, own.image.width > own.image.height { return own }
-        if let poster = details?.heroPoster ?? details?.poster, let paint = await DiscoverPainter.shared.paint(poster) { return paint }
+        if let poster = details?.heroPoster ?? details?.poster, let paint = await DiscoverPainter.shared.paint(poster, clearFoot: true) { return paint }
         return own
     }
     #endif

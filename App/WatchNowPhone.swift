@@ -18,6 +18,15 @@ struct WatchNowPhonePage: View {
     @State private var pastHero = false
     /// The bar's Clear history asking, as on the history page itself (#3520).
     @State private var confirmsDelete = false
+    /// The top buttons behind one button until tapped (the assistant's sparkles waits with them).
+    @State private var toolbarExpanded = false
+    private var showsToolbarButtons: Bool {
+        #if os(iOS)
+        toolbarExpanded
+        #else
+        true
+        #endif
+    }
 
     /// The newest titles Continue Watching lists, for the hero (#7932).
     private var upNext: [PlaybackHistoryEntry] {
@@ -103,6 +112,26 @@ struct WatchNowPhonePage: View {
         .barsColorScheme(!showHero || !usesPosterTint ? nil : hero.paint?.isDark == false ? .light : .dark)
         #endif
         .toolbar {
+          #if os(iOS)
+          if !toolbarExpanded {
+            ToolbarItem(placement: .primaryAction) {
+                Button { toolbarExpanded = true; CollapsedPageToolbar.shared.expanded.insert(.home) } label: {
+                    Label(L10n.text("More"), systemImage: "ellipsis.circle")
+                }
+                .accessibilityLabel(L10n.text("More"))
+                .accessibilityIdentifier("home.toolbarExpand")
+            }
+          } else {
+            ToolbarItem(placement: .primaryAction) {
+                Button { toolbarExpanded = false; CollapsedPageToolbar.shared.expanded.remove(.home) } label: {
+                    Label(L10n.text("More"), systemImage: "chevron.right")
+                }
+                .accessibilityLabel(L10n.text("More"))
+                .accessibilityIdentifier("home.toolbarCollapse")
+            }
+          }
+          #endif
+          if showsToolbarButtons {
             // Quick search from Watch Now (#2830): the capsule's magnifier opens Global Search, whose
             // results already stream in source by source with progress while the rest keep searching.
             ToolbarItem(placement: .primaryAction) {
@@ -135,6 +164,7 @@ struct WatchNowPhonePage: View {
                 .historyDeleteConfirmation(isPresented: $confirmsDelete, perform: clearHistory)
                 .accessibilityIdentifier("home.more")
             }
+          }
         }
         .ignoresSafeArea(edges: showHero ? .top : [])
         #if os(macOS)
@@ -317,11 +347,11 @@ private struct WatchNowPhoneBackdrop: View {
                 let (first, next, mix) = HeroLoop.blend(at: Double(state.pageProgress), count: entries.count)
                 ZStack(alignment: .top) {
                     DiscoverBackdrop(paint: state.paints[entries[first].id] ?? state.paint, width: width, heroHeight: height,
-                                     scrollY: state.scrollY, trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads)
+                                     scrollY: state.scrollY, trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
                     // Faded as one picture, as on Discover: layer-by-layer opacity let the next colour through
                     // the cover's foot and the page under it, a seam while swiping.
                     DiscoverBackdrop(paint: state.paints[entries[next].id] ?? state.paint, width: width, heroHeight: height,
-                                     scrollY: state.scrollY, trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads)
+                                     scrollY: state.scrollY, trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
                         .compositingGroup().opacity(mix)
                 }
             } else {
@@ -329,7 +359,7 @@ private struct WatchNowPhoneBackdrop: View {
                 DiscoverBackdrop(paint: state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
                                  trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, heroCover: true, coverFailed: state.coverFailed,
                                  // The portrait hero (a phone held upright) shows the whole cover; the wide one (sideways, the Mac) as before.
-                                 fitsWidth: height > width, shadesLeading: leads)
+                                 fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
                     // Faded as one picture here too: a tap on a dot let the colour through the cover's foot, a hard edge
                     // across the page until the fade ended (#8771).
                     .compositingGroup()

@@ -14,6 +14,13 @@ extension View {
     func assistantEntry(_ section: AppSection) -> some View { modifier(AssistantEntry(section: section)) }
 }
 
+/// Watch Now and Discover keep their top buttons behind one button until it is tapped; the assistant's
+/// sparkles is one of those buttons there, so it waits with the rest. The pages own the tap and say so here.
+@MainActor @Observable final class CollapsedPageToolbar {
+    static let shared = CollapsedPageToolbar()
+    var expanded: Set<AppSection> = []
+}
+
 private struct AssistantEntry: ViewModifier {
     let section: AppSection
     @Environment(AssistantController.self) private var assistant
@@ -46,7 +53,10 @@ private struct AssistantEntry: ViewModifier {
             #else
             .toolbar {
                 // On the Mac the open panel's own header, up in this band, has the close button instead.
-                if enabled && !(isMac && assistant.isOpen) {
+                // On Watch Now and Discover the sparkles waits behind the page's one top button.
+                if enabled && !(isMac && assistant.isOpen)
+                    && (isMac || (section != .home && section != .discover)
+                        || CollapsedPageToolbar.shared.expanded.contains(section)) {
                     ToolbarItem(placement: .primaryAction) { AssistantToolbarButton() }
                 }
             }

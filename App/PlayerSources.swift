@@ -19,7 +19,10 @@ import TVCore
         guard !started, let config = store.subscription else { return }
         started = true
         let wanted = SourceTitleMatch.Wanted(names: [name], year: year.flatMap { Int($0.prefix(4)) })
-        order = Dictionary(store.recommendationSites(config).enumerated().map { ($1.key, $0) }) { first, _ in first }
+        // The viewer's own search order, as Global Search lists them: recommendationSites puts pinned and
+        // built-in sources first, which read as a different order from the one arranged in Sources.
+        order = Dictionary((store.sourceOrder.enabled ? store.orderedSites(config) : store.recommendationSites(config))
+            .enumerated().map { ($1.key, $0) }) { first, _ in first }
         followsOwnOrder = store.sourceOrder.enabled
         search.order = store.sourceOrder
         search.onResult = { [weak self] result in

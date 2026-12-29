@@ -366,6 +366,15 @@ struct DiscoverView: View {
     @State private var heroAudience: Audience.Summary?
     /// A refresh from the toolbar is under way (#6393): the button stays out of reach until it lands.
     @State private var refreshingCovers = false
+    /// The top buttons behind one button until tapped (the assistant's sparkles waits with them).
+    @State private var toolbarExpanded = false
+    private var showsToolbarButtons: Bool {
+        #if os(iOS)
+        toolbarExpanded
+        #else
+        true
+        #endif
+    }
     #endif
     @Environment(\.openRoute) private var openRoute
     #if os(tvOS)
@@ -591,6 +600,26 @@ struct DiscoverView: View {
                     .accessibilityIdentifier("discover.hero.audience")
                 }
             }
+          #if os(iOS)
+          if !toolbarExpanded {
+            ToolbarItem(placement: .primaryAction) {
+                Button { toolbarExpanded = true; CollapsedPageToolbar.shared.expanded.insert(.discover) } label: {
+                    Label(L10n.text("More"), systemImage: "ellipsis.circle")
+                }
+                .accessibilityLabel(L10n.text("More"))
+                .accessibilityIdentifier("discover.toolbarExpand")
+            }
+          } else {
+            ToolbarItem(placement: .primaryAction) {
+                Button { toolbarExpanded = false; CollapsedPageToolbar.shared.expanded.remove(.discover) } label: {
+                    Label(L10n.text("More"), systemImage: "chevron.right")
+                }
+                .accessibilityLabel(L10n.text("More"))
+                .accessibilityIdentifier("discover.toolbarCollapse")
+            }
+          }
+          #endif
+          if showsToolbarButtons {
             // Also at the foot of the page; up here it is found without scrolling to the end (#3663).
             ToolbarItem(placement: .primaryAction) {
                 Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
@@ -610,6 +639,7 @@ struct DiscoverView: View {
                     .accessibilityLabel(L10n.text("Search Catalog"))
                     .accessibilityIdentifier("discover.home.search")
             }
+          }
         }
         #endif
         .modifier(DiscoverSearchPresentation(isPresented: $searchShown))
@@ -1403,12 +1433,12 @@ private struct DiscoverHeroBackground: View {
                 let (first, next, mix) = HeroLoop.blend(at: Double(state.pageProgress), count: items.count)
                 ZStack {
                     DiscoverBackdrop(paint: state.paints[items[first].key] ?? state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
-                                     trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads)
+                                     trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
                     // Faded as one picture: an opacity on the backdrop's layers one by one (its colour, the cover, the foot's
                     // fade) let the next colour through the cover's foot three times over and through the page under it once,
                     // a seam at the hero's foot while swiping (#6577).
                     DiscoverBackdrop(paint: state.paints[items[next].key] ?? state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
-                                     trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads).compositingGroup().opacity(mix)
+                                     trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true).compositingGroup().opacity(mix)
                 }
             } else {
                 DiscoverBackdrop(paint: state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
@@ -1416,7 +1446,7 @@ private struct DiscoverHeroBackground: View {
                                  usesPosterTint: usesPosterTint, heroCover: true, coverFailed: state.coverFailed,
                                  // The portrait hero (a phone held upright) shows the whole cover from its top, as Watch Now
                                  // and a title's page do, not zoomed in by a fifth, which cut off its top and sides.
-                                 fitsWidth: height > width, shadesLeading: leads,
+                                 fitsWidth: height > width, shadesLeading: leads, clearFoot: true,
                                  trailerMuted: state.trailerMuted, trailerReadyChanged: { state.trailerPlaying = $0 })
                 #if os(tvOS)
                     .id(state.id ?? items.first?.key)
@@ -1500,7 +1530,7 @@ extension DiscoverHeroBackground {
                 if await DiscoverPainter.fetch(url) { break }
                 continue
             }
-            paint = await DiscoverPainter.shared.paint(url)
+            paint = await DiscoverPainter.shared.paint(url, clearFoot: true)
             if paint != nil { break }
         }
         return (details, paint)

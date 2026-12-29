@@ -103,8 +103,10 @@ actor DiscoverPainter {
     /// Up Next), whose sharp half would show its low resolution at the size of the screen. `shortFootWhenWide`: a
     /// landscape picture (a video site's thumbnail) blurs and fades only its lowest third, not its lower half: in the
     /// iPhone's portrait hero it is about half as tall as a poster, and the usual foot left most of it a blur.
-    func paint(_ source: URL, headers: [String: String] = [:], soft: Bool = false, shortFootWhenWide: Bool = false) async -> DiscoverPaint? {
-        let key = (soft ? "soft|" : "") + (shortFootWhenWide ? "wide|" : "") + source.absoluteString
+    /// `clearFoot`: the cover as it came, no blurred foot and no fade into its colour (Watch Now and Discover,
+    /// where the fog over the poster's lower half tired the eyes).
+    func paint(_ source: URL, headers: [String: String] = [:], soft: Bool = false, shortFootWhenWide: Bool = false, clearFoot: Bool = false) async -> DiscoverPaint? {
+        let key = (soft ? "soft|" : "") + (shortFootWhenWide ? "wide|" : "") + (clearFoot ? "clear|" : "") + source.absoluteString
         if let cached = cache[key] { return cached }
         if let task = pending[key] { return await task.value }
         let url = Self.rendition(source)
@@ -114,10 +116,10 @@ actor DiscoverPainter {
             let qaDelay = UserDefaults.standard.double(forKey: "qaHeroCoverDelay")
             if qaDelay > 0 { try? await Task.sleep(for: .seconds(qaDelay)) }
             #endif
-            let paint = await self.render(url, headers: headers, soft: soft, shortFootWhenWide: shortFootWhenWide)
+            let paint = await self.render(url, headers: headers, soft: soft, shortFootWhenWide: shortFootWhenWide, clearFoot: clearFoot)
             // A larger rendition can fail even when the catalog's own poster loads (#8091).
             guard paint == nil, url != source else { return paint }
-            return await self.render(source, headers: headers, soft: soft, shortFootWhenWide: shortFootWhenWide)
+            return await self.render(source, headers: headers, soft: soft, shortFootWhenWide: shortFootWhenWide, clearFoot: clearFoot)
         }
         pending[key] = task
         let result = await task.value
@@ -138,7 +140,7 @@ actor DiscoverPainter {
         static let short = Foot(blurTop: 0.36, blurBottom: 0.14, fadeTop: 0.3, fadeBottom: 0)
     }
 
-    private func render(_ url: URL, headers: [String: String], soft: Bool, shortFootWhenWide: Bool) async -> DiscoverPaint? {
+    private func render(_ url: URL, headers: [String: String], soft: Bool, shortFootWhenWide: Bool, clearFoot: Bool = false) async -> DiscoverPaint? {
         guard let (decoded, file) = await Self.decode(url, headers: headers) else { return nil }
         file.keep()
         let rgb = palette(decoded)
@@ -146,6 +148,9 @@ actor DiscoverPainter {
         // lettering smeared into a dirty band over the colour. It goes to the hero untouched, to be shown whole.
         if shortFootWhenWide && decoded.width > decoded.height {
             return DiscoverPaint(image: decoded, red: rgb.0, green: rgb.1, blue: rgb.2, card: true)
+        }
+        if clearFoot && !soft {
+            return DiscoverPaint(image: decoded, red: rgb.0, green: rgb.1, blue: rgb.2)
         }
         let foot = Foot()
         #if os(iOS)
@@ -318,6 +323,8 @@ struct DiscoverBackdrop: View {
     var fitsWidth = false
     /// The hero's words stand at the lower leading corner (`DiscoverLayout.heroLeads`): the page's colour gathers there.
     var shadesLeading = false
+    /// No fog over the cover's lower half: no foot fade, no leading shade (Watch Now and Discover).
+    var clearFoot = false
     var trailerMuted = true
     var trailerReadyChanged: (Bool) -> Void = { _ in }
     @State private var videoReady = false
@@ -364,7 +371,7 @@ struct DiscoverBackdrop: View {
                 } else if let color = paint?.color { color }
                 else { Color(white: 0.06) }
             }
-            if usesPosterTint {
+            if usesPosterTint || clearFoot {
                 artwork(artWidth: artWidth, leadingInset: leadingInset)
             } else if HeroTintPreference.fadeEnd(height: heroHeight) > 0 {
                 neutralArtwork(artWidth: artWidth, leadingInset: leadingInset)
@@ -423,7 +430,9 @@ struct DiscoverBackdrop: View {
                     Image(decorative: paint.image, scale: 1).resizable()
                         .frame(width: artWidth, height: pictureHeight)
                         .overlay {
-                            LinearGradient(stops: Self.edgeFades(paint.color, top: 0.2, foot: 0.28), startPoint: .top, endPoint: .bottom)
+                            if !clearFoot {
+                                LinearGradient(stops: Self.edgeFades(paint.color, top: 0.2, foot: 0.28), startPoint: .top, endPoint: .bottom)
+                            }
                         }
                         .scaleEffect(1 + max(0, -scrollY) / max(heroHeight, 1) * 0.3)
                         .padding(.top, top)
@@ -454,7 +463,9 @@ struct DiscoverBackdrop: View {
                         // that moves with the scroll was rendered offscreen again on every frame (#3412). The same
                         // picture: the art shows through the gradient as it did through the mask.
                         .overlay {
-                            if fitByWidth {
+                            if clearFoot {
+                                EmptyView()
+                            } else if fitByWidth {
                                 // The fade ends at the picture's own foot, not the box's: a landscape cover is shorter
                                 // than the box, and a fade measured on the box began under it, so the picture stopped
                                 // at a hard edge above the colour. Eased, over the picture's lower part: a straight ramp
@@ -486,7 +497,7 @@ struct DiscoverBackdrop: View {
                 .opacity(max(0, 1 - max(0, scrollY) / (heroHeight * 0.35)))
                 .allowsHitTesting(false)
         }
-        if usesPosterTint, shadesLeading, let color = paint?.color {
+        if usesPosterTint, shadesLeading, !clearFoot, let color = paint?.color {
             EllipticalGradient(stops: [.init(color: color.opacity(0.85), location: 0), .init(color: color.opacity(0.6), location: 0.4),
                                        .init(color: color.opacity(0), location: 1)],
                                center: UnitPoint(x: leadingInset / max(artWidth, 1), y: 0.85), startRadiusFraction: 0, endRadiusFraction: 0.62)
