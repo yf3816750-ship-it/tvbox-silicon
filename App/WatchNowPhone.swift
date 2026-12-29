@@ -341,18 +341,17 @@ private struct WatchNowPhoneBackdrop: View {
             if state.selected == nil {
                 Backdrop()
             } else if state.dragging, entries.count > 1 {
-                // Mid-swipe the two covers mix by the finger's progress, as Discover's hero does (#6577): flipping
-                // with the selection ran a timed crossfade over the page background while the page was still
-                // half-swiped, the colour out of step with the cover and white showing through (#7840).
+                // Mid-swipe the backdrop slides with the finger, as Discover's hero does: the shown cover moves out
+                // to the left and the next comes in from the right, tiled edge to edge by the swipe's progress,
+                // instead of the next cover fading in over the shown one (#7840).
                 let (first, next, mix) = HeroLoop.blend(at: Double(state.pageProgress), count: entries.count)
                 ZStack(alignment: .top) {
                     DiscoverBackdrop(paint: state.paints[entries[first].id] ?? state.paint, width: width, heroHeight: height,
                                      scrollY: state.scrollY, trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
-                    // Faded as one picture, as on Discover: layer-by-layer opacity let the next colour through
-                    // the cover's foot and the page under it, a seam while swiping.
+                        .offset(x: -CGFloat(mix) * width)
                     DiscoverBackdrop(paint: state.paints[entries[next].id] ?? state.paint, width: width, heroHeight: height,
                                      scrollY: state.scrollY, trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
-                        .compositingGroup().opacity(mix)
+                        .offset(x: (1 - CGFloat(mix)) * width)
                 }
             } else {
                 // Extends under the bars itself (`discoverFullBleed`), as on Discover.
@@ -373,7 +372,7 @@ private struct WatchNowPhoneBackdrop: View {
     }
 }
 
-/// Feeds the hero pager's fractional page and whether a swipe is moving it to the backdrop's blend (#7840), on
+/// Feeds the hero pager's fractional page and whether a swipe is moving it to the backdrop's slide (#7840), on
 /// systems with scroll geometry and phase. Before them the backdrop keeps its selection crossfade. `lead`: the pages before
 /// the first title (`HeroLoop`); `rested` runs once the pages stand still.
 private struct WatchNowHeroScrollFeed: ViewModifier {
@@ -388,7 +387,9 @@ private struct WatchNowHeroScrollFeed: ViewModifier {
                     width > 0 ? (geometry.contentOffset.x + geometry.contentInsets.leading) / width - CGFloat(lead) : 0
                 } action: { _, value in state.pageProgress = value }
                 .onScrollPhaseChange { _, phase in
-                    state.dragging = phase == .interacting || phase == .decelerating
+                    // Animating too: a dot tap scrolls the pager by itself, and the backdrop slides with it
+                    // rather than crossfading on the selection.
+                    state.dragging = phase == .interacting || phase == .decelerating || phase == .animating
                     if phase == .idle { rested() }
                 }
         } else {
@@ -473,7 +474,7 @@ private struct WatchNowPhoneHero: View {
                 if copy != next { copy = next }
                 guard shown != state.selected else { return }
                 // Mid-swipe the backdrop follows the finger (`pageProgress`), so the selection flipping needs no
-                // timed crossfade of its own (#7840).
+                // timed fade of its own (#7840).
                 if state.dragging { state.selected = shown }
                 else { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { state.selected = shown } }
             }))

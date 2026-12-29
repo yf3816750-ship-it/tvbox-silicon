@@ -1430,15 +1430,17 @@ private struct DiscoverHeroBackground: View {
     var body: some View {
         Group {
             if state.dragging, !items.isEmpty {
+                // The backdrop slides with the finger, as the words' pager does: the shown cover moves out to the
+                // left and the next comes in from the right, tiled edge to edge by the swipe's progress, instead of
+                // the next cover fading in over the shown one. A dot tap moves the pager the same way, so it slides too.
                 let (first, next, mix) = HeroLoop.blend(at: Double(state.pageProgress), count: items.count)
                 ZStack {
                     DiscoverBackdrop(paint: state.paints[items[first].key] ?? state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
                                      trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
-                    // Faded as one picture: an opacity on the backdrop's layers one by one (its colour, the cover, the foot's
-                    // fade) let the next colour through the cover's foot three times over and through the page under it once,
-                    // a seam at the hero's foot while swiping (#6577).
+                        .offset(x: -CGFloat(mix) * width)
                     DiscoverBackdrop(paint: state.paints[items[next].key] ?? state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
-                                     trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true).compositingGroup().opacity(mix)
+                                     trailer: nil, playsTrailer: false, usesPosterTint: usesPosterTint, fitsWidth: height > width, shadesLeading: leads, clearFoot: true)
+                        .offset(x: (1 - CGFloat(mix)) * width)
                 }
             } else {
                 DiscoverBackdrop(paint: state.paint, width: width, heroHeight: height, scrollY: state.scrollY,
@@ -1791,7 +1793,7 @@ private struct DiscoverNativeHeroPager: UIViewRepresentable {
         }
         /// Ends a move the pager can no longer end by itself. When the pager leaves the window partway through a swipe
         /// or a page dot's animation (another tab chosen, a title opened), UIKit stops the motion where it is and sends
-        /// none of the callbacks that call `finish`: the pager stayed between two titles, with both backdrops mixed
+        /// none of the callbacks that call `finish`: the pager stayed between two titles, with both backdrops half-slid
         /// behind it, until the next swipe. Called when the pager leaves the window and when it comes back.
         func settle(_ view: UICollectionView) {
             guard view.bounds.width > 0, !parent.items.isEmpty, !view.isTracking else { return }

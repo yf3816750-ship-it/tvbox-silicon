@@ -15,7 +15,8 @@ public enum HeroLoop {
         return rest < 0 ? rest + count : rest
     }
 
-    /// The two titles a swipe is between, and how far it is from the first of them to the second (0 to 1).
+    /// The two titles a swipe is between, and how far it is from the first of them to the second (0 to 1):
+    /// the backdrop tiles the two covers edge to edge by that fraction, sliding with the finger.
     public static func blend(at place: Double, count: Int) -> (from: Int, to: Int, mix: Double) {
         guard count > 1, place.isFinite else { return (0, 0, 0) }
         let held = min(max(place, -1), Double(count)), whole = held.rounded(.down)
