@@ -25,6 +25,13 @@ mkdir -p build
 case "${AETHER:-1}" in
   1) ;;
   0)
+    # CI runners may ship Xcode without the iOS platform component, so
+    # xcodebuild finds no iOS destination for the TVBox-iOS scheme
+    # (run 52546684829: only "Any Mac" was available). Install it there;
+    # a developer Mac already has it and is left alone.
+    if [ "${CI:-}" = true ]; then
+      xcodebuild -downloadPlatform iOS
+    fi
     if [ -f "$LINK/YXAether.xcframework/Info.plist" ]; then
       echo "AETHER=0: AetherEngine stays out of the app ($LINK kept for Xcode's check)"
       exit 0
