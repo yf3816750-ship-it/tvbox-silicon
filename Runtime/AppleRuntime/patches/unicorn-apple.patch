@@ -2,6 +2,15 @@ diff --git a/unicorn-engine-sys-tci/CMakeLists.txt b/unicorn-engine-sys-tci/CMak
 index 4ba0e22..ade9a6e 100644
 --- a/unicorn-engine-sys-tci/CMakeLists.txt
 +++ b/unicorn-engine-sys-tci/CMakeLists.txt
+@@ -202,7 +202,7 @@ else()
+-        execute_process(COMMAND ${CMAKE_C_COMPILER} -dM -E -
++        execute_process(COMMAND sh -c "${CMAKE_C_COMPILER} ${CMAKE_C_FLAGS} -dM -E -"
+             INPUT_FILE /dev/null
+             OUTPUT_VARIABLE UC_COMPILER_MACRO)
+ 
+         while(TRUE)
+             string(FIND "${UC_COMPILER_MACRO}" "__x86_64__" UC_RET)
+             if(${UC_RET} GREATER_EQUAL "0")
 @@ -288,7 +288,7 @@ else()
          set(UNICORN_TARGET_ARCH "tci")
      endif()
