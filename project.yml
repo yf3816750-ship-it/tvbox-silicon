@@ -355,6 +355,9 @@ targets:
       ASSETCATALOG_COMPILER_APPICON_NAME: $(YINGXIA_APP_ICON)
       ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: $(YINGXIA_ALTERNATE_ICONS)
       TARGETED_DEVICE_FAMILY: '1,2'
+      SUPPORTED_PLATFORMS: iphoneos iphonesimulator
+      SUPPORTS_MACCATALYST: NO
+      SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
     info:
       properties:
         ITSAppUsesNonExemptEncryption: false
@@ -558,6 +561,9 @@ targets:
       YINGXIA_APP_GROUP: group.$(YINGXIA_APP_ID)
       CODE_SIGN_ENTITLEMENTS: Config/iOS/Widgets.entitlements
       TARGETED_DEVICE_FAMILY: '1,2'
+      SUPPORTED_PLATFORMS: iphoneos iphonesimulator
+      SUPPORTS_MACCATALYST: NO
+      SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
   YingxiaWidgets-macOS:
     templates: [WidgetExtension]
     platform: macOS
