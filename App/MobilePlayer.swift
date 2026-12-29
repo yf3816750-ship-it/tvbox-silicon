@@ -1612,7 +1612,9 @@ struct MobilePlayerView: View {
                 topRow
                 Spacer(minLength: 0)
                 if showsTransport {
-                    if !inline { infoRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
+                    // With a timeline the logo and the tags sit lower, in the row over the seek
+                    // bar (see `SeekBar.leading` and the badges overlay in `bottomRow`).
+                    if !inline && !session.hasTimeline { infoRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
                     bottomRow
                 } else if playingOn == nil && session.loading && !session.hasTimeline {
                     // The seek bar has nothing to seek yet, but the step buttons already work: show the
@@ -1620,8 +1622,11 @@ struct MobilePlayerView: View {
                     bottomRow
                 }
             }
-            .padding(inline ? 8 : 16)
-            if showsTransport { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
+            .padding(.horizontal, inline ? 8 : 16).padding(.top, inline ? 8 : 6).padding(.bottom, inline ? 8 : 12)
+            .ignoresSafeArea(.container, edges: !inline && verticalSizeClass == .compact ? .bottom : [])
+            // Full screen, play sits at the bottom left, under the seek bar (see `bottomRow`);
+            // only a watch page's inline player keeps it in the middle.
+            if showsTransport && inline { centerRow.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar) }
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -1724,7 +1729,9 @@ struct MobilePlayerView: View {
     private func screenButtonsGroup(audio: Bool) -> some View {
         HStack(spacing: 0) {
             if statusBadge { PlayerStatusBadge() }
-            toolbar(audio: audio)
+            // The five glyphs sit one point lower than the OK build, badge or no badge;
+            // the time-and-battery badge itself stays where it was.
+            toolbar(audio: audio).offset(y: 1)
         }
         .chromeGroup()
     }
@@ -1735,7 +1742,9 @@ struct MobilePlayerView: View {
     private var titleStatus: Bool { showsStatus && !inline && upright }
     private var upright: Bool { horizontalSizeClass == .compact && verticalSizeClass == .regular }
 
-    /// Over the seek bar, as in MiraPlay: the title's logo on the left and the video's tags on the right (#520).
+    /// Over the seek bar, as in MiraPlay: the title's logo on the left and the video's tags on
+    /// the right (#520). With a timeline both sit lower, in the row over the seek bar itself;
+    /// this row is for live and replay, which have no seek bar.
     private var infoRow: some View {
         HStack(alignment: .bottom, spacing: 12) {
             titleWithCountdown(compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)
@@ -2206,9 +2215,25 @@ struct MobilePlayerView: View {
 
     // MARK: Middle and bottom
 
-    /// The middle row: play/pause, with skip buttons beside it — unless two taps on a side already skip (#2061),
-    /// in which case the buttons would only duplicate the gesture. Inline, at the top of a watch page, the skip
-    /// buttons were left out entirely (#3207): smaller ones, as the play button already shrinks there.
+    /// Play/pause. Full screen it sits at the bottom left, under the seek bar, opposite the
+    /// episode and speed buttons, with no skip buttons beside it; a watch page's inline
+    /// player keeps it in the middle (`centerRow`).
+    // Type-erased: with the buttons split across the bottom row, the nested opaque types
+    // overflowed the stack demangling their metadata on entering the player.
+    private func playButton(size: CGFloat) -> AnyView {
+        AnyView(Button { session.togglePlayback() } label: {
+            // Swapped as the music player's is.
+            Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
+        }
+            .buttonStyle(PlayerCircleStyle(size: size))
+            .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
+            .accessibilityIdentifier("player.playPause")
+            .simultaneousGesture(TapGesture().onEnded { keepChrome() }))
+    }
+
+    /// The middle row, inline at the top of a watch page only: play/pause, with skip buttons
+    /// beside it — unless two taps on a side already skip (#2061), in which case the buttons
+    /// would only duplicate the gesture. Smaller there, as the play button already shrinks.
     private var centerRow: some View {
         HStack(spacing: channelSteps ? 28 : 20) {
             if channelSteps { channelStepButton(back: true) }
@@ -2218,13 +2243,7 @@ struct MobilePlayerView: View {
                     .buttonStyle(PlayerCircleStyle(size: inline ? 40 : 52))
                     .accessibilityLabel(L10n.text("Back %@ seconds", String(Int(step))))
             }
-            Button { session.togglePlayback() } label: {
-                // Swapped as the music player's is.
-                Image(systemName: session.paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace))
-            }
-                .buttonStyle(PlayerCircleStyle(size: inline ? 50 : 68))
-                .accessibilityLabel(L10n.text(session.paused ? "Play" : "Pause"))
-                .accessibilityIdentifier("player.playPause")
+            playButton(size: 50)
             if seekable && !tapsSkip {
                 let step = SkipInterval.seconds(skipInterval)
                 Button { session.skip(step); skipHaptic += 1; sought() } label: { Image(systemName: SkipInterval.symbol(forward: true, seconds: step)) }
@@ -2243,13 +2262,33 @@ struct MobilePlayerView: View {
             .accessibilityIdentifier(back ? "player.previousChannel" : "player.nextChannel")
     }
 
+    /// Back and forward by the chosen interval, after Next and Episodes in the bottom row.
+    /// Sideways only: upright, that row has no room for them beside play, the lists and the rest.
+    private var skipButtons: AnyView {
+        let step = SkipInterval.seconds(skipInterval)
+        return AnyView(HStack(spacing: 8) {
+            Button { session.skip(-step); skipHaptic += 1; sought() } label: { Image(systemName: SkipInterval.symbol(forward: false, seconds: step)) }
+                .buttonStyle(PlayerCircleStyle(size: 36))
+                .accessibilityLabel(L10n.text("Back %@ seconds", String(Int(step))))
+            Button { session.skip(step); skipHaptic += 1; sought() } label: { Image(systemName: SkipInterval.symbol(forward: true, seconds: step)) }
+                .buttonStyle(PlayerCircleStyle(size: 36))
+                .accessibilityLabel(L10n.text("Forward %@ seconds", String(Int(step))))
+        }
+        .simultaneousGesture(TapGesture().onEnded { keepChrome() }))
+    }
+
     /// The buttons by the seek bar (12-18): what is touched while watching, in two capsules. Next and the lists lead
     /// (Episodes, or a live channel's Channel List, Program Guide and Back to Live); Danmaku, Subtitles, Speed and Rotate
     /// follow. Previous is in the panel's tiles and the episode list: beside Next, a tap meant for one changed the
     /// episode the other way (#1113). Full Screen is a circle of its own, apart, as in YouTube's and Bilibili's players
     /// (#1217, #1222). On a watch page the episodes are listed under the picture, so only Speed and Full Screen show.
-    /// Beside the time while there is room; on an iPhone held upright, a row of their own under the seek bar.
-    @ViewBuilder private var stepButtons: some View {
+    /// Under the seek bar; on a watch page, beside the time, where there is no room under it.
+    /// Full screen the two capsules part: the lists follow play at the left, the rest stay right.
+    private enum StepButtonsPart { case all, lists, settings }
+
+    private func stepButtons(_ part: StepButtonsPart = .all) -> AnyView { AnyView(stepButtonsContent(part)) }
+
+    @ViewBuilder private func stepButtonsContent(_ part: StepButtonsPart = .all) -> some View {
         // A live video keeps Next and the lists in the small player too (#6022): switching channels took going to full
         // screen first. Any other video's episodes are on the page under it.
         let listsHere = !inline || session.isLive
@@ -2268,9 +2307,11 @@ struct MobilePlayerView: View {
         // Upright, a live channel's or a replay's list buttons keep only their symbols, or the row ran past the screen
         // (#4170).
         let tight = upright && (session.isLive || backToLive)
-        if lists || settings || toggleFullScreen != nil {
+        let showLists = part != .settings && lists
+        let showSettings = part != .lists && settings
+        if showLists || showSettings || (part != .lists && toggleFullScreen != nil) {
             HStack(spacing: 8) {
-                if lists {
+                if showLists {
                     // One glass capsule, as the top row's buttons (`chromeGroup`).
                     HStack(spacing: 0) {
                         if let next {
@@ -2331,8 +2372,8 @@ struct MobilePlayerView: View {
                     .chromeGroup()
                 }
                 // A row of their own: the lists at its start, the rest at its end.
-                if buttonsOwnRow { Spacer(minLength: 0) }
-                if settings {
+                if buttonsOwnRow && part == .all { Spacer(minLength: 0) }
+                if showSettings {
                     HStack(spacing: 0) {
                         if danmaku { danmakuButton }
                         if subtitles { subtitlesButton }
@@ -2341,7 +2382,7 @@ struct MobilePlayerView: View {
                     }
                     .chromeGroup()
                 }
-                if let toggleFullScreen {
+                if part != .lists, let toggleFullScreen {
                     let full = layout == .pageFullScreen
                     // The system's own full-screen arrows, as AVKit and Photos show them; filling the screen, they point inward.
                     Button(action: toggleFullScreen) {
@@ -2431,38 +2472,87 @@ struct MobilePlayerView: View {
         .accessibilityIdentifier("player.speed")
     }
 
-    @ViewBuilder private var bottomRow: some View {
+    private var bottomRow: AnyView { AnyView(bottomRowContent) }
+
+    @ViewBuilder private var bottomRowContent: some View {
         if session.isBroadcast {
-            HStack {
+            HStack(spacing: 12) {
+                if !inline { playButton(size: 44) }
                 Text(L10n.text("LIVE")).font(.caption.weight(.bold))
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(.red, in: Capsule())
+                stepButtons(.lists)
                 Spacer(minLength: 0)
-                stepButtons
+                stepButtons(.settings)
             }
         } else if session.hasTimeline {
-            VStack(spacing: 8) {
+            VStack(spacing: -6) {
                 // Dragging holds the controls up itself (`hold`); a tap gesture here would compete with the scrubber's drag.
                 SeekBar(clock: clock, moving: chromeVisible && !session.paused, hold: { if $0 { cancelPendingTap() }; scrubbingBar = $0; hold($0) }, sought: sought,
+                        splitTimes: true,
+                        // The title's logo where the time capsule sat, over the bar's left end;
+                        // a watch page's inline player has the title on the page, so none there.
+                        leading: inline ? nil : AnyView(PlayerTitleLogo(channel: channel, compact: verticalSizeClass != .compact && horizontalSizeClass == .compact)),
                         marks: session.chapters.map(\.start), skipMarks: skipMarks, sliding: swipeOnBar,
                         slideStart: swipeOnBar ? swipeStart : nil,
-                        previewLength: inline ? SlideScrubBar.compactPreview : 160) { if !buttonsOwnRow { stepButtons } }
+                        previewLength: inline ? SlideScrubBar.compactPreview : 160) { if inline { stepButtons() } }
                     // Gone mid-drag (the next episode began): what made way for the frame comes back.
                     .onDisappear { scrubbingBar = false }
+                // Under the bar: play at the left end with Next, Episodes and the skip buttons
+                // following it, and at the right end Danmaku, Subtitles, Speed and Full Screen.
+                // Upright the
+                // buttons already had a row of their own there; sideways they used to sit over
+                // the bar's right end, beside the logo. A watch page's inline player keeps
+                // play in the middle and the buttons beside the time, where there is no room
+                // under the bar.
                 if buttonsOwnRow {
-                    stepButtons.opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
+                    HStack(spacing: 8) {
+                        playButton(size: 36)
+                        stepButtons(.lists)
+                        Spacer(minLength: 0)
+                        stepButtons(.settings)
+                    }
+                    .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
+                } else if !inline {
+                    HStack(spacing: 8) {
+                        playButton(size: 48)
+                        stepButtons(.lists)
+                        if seekable { skipButtons }
+                        Spacer(minLength: 0)
+                        stepButtons(.settings)
+                    }
+                    .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
+                }
+            }
+            // The video's tags at the right of the row over the bar, opposite the logo: the row
+            // the buttons under the bar emptied. An overlay, so the badges stay a button of
+            // their own, outside the seek bar's accessibility element.
+            .overlay(alignment: .topTrailing) {
+                if !inline && showsTags {
+                    PlaybackBadges(session: session, active: chromeVisible) {
+                        withAnimation(.smooth(duration: 0.25)) { showsPlaybackInfo.toggle() }
+                        keepChrome()
+                    }
+                    .frame(height: SeekBar<EmptyView>.timeRow, alignment: .bottomTrailing)
+                    .opacity(scrubbingBar ? 0 : 1).animation(.easeOut(duration: 0.15), value: scrubbingBar)
                 }
             }
         } else if let duration = session.replayProgressDuration {
             if buttonsOwnRow {
                 VStack(spacing: 8) {
                     ReplayProgressBar(session: session, duration: duration, hold: hold)
-                    stepButtons
+                    HStack(spacing: 8) {
+                        if !inline { playButton(size: 36) }
+                        stepButtons(.lists)
+                        Spacer(minLength: 0)
+                        stepButtons(.settings)
+                    }
                 }
             } else {
-                HStack(alignment: .bottom) {
+                HStack(alignment: .bottom, spacing: 12) {
+                    if !inline { playButton(size: 44) }
                     ReplayProgressBar(session: session, duration: duration, hold: hold)
-                    stepButtons
+                    stepButtons()
                 }
             }
         } else if buttonsOwnRow {
@@ -2470,16 +2560,37 @@ struct MobilePlayerView: View {
             // neither drop nor jump when it arrives (#5364).
             VStack(spacing: 8) {
                 Color.clear.frame(height: SeekBar<EmptyView>.height)
-                stepButtons
+                HStack(spacing: 8) {
+                    // Play's place, kept empty while loading, as it was in the middle.
+                    Color.clear.frame(width: 36, height: 36)
+                    stepButtons(.lists)
+                    Spacer(minLength: 0)
+                    stepButtons(.settings)
+                }
             }
-        } else {
+        } else if inline {
             // Loading with no timeline yet (#2678): the buttons sit where the seek bar's time row will put
             // them, at its height, so they neither drop nor jump when the bar arrives (#5364).
             HStack(alignment: .top) {
                 Spacer(minLength: 0)
-                stepButtons
+                stepButtons()
             }
             .frame(height: SeekBar<EmptyView>.height, alignment: .top)
+        } else {
+            // Loading with no timeline yet (#2678): the buttons sit under where the seek bar will
+            // be, so they neither drop nor jump when it arrives (#5364).
+            VStack(spacing: 8) {
+                Color.clear.frame(height: SeekBar<EmptyView>.height)
+                HStack(spacing: 8) {
+                    // Play's place, kept empty while loading, as it was in the middle.
+                    Color.clear.frame(width: 48, height: 48)
+                    stepButtons(.lists)
+                    // The skip buttons' place, likewise kept empty while loading.
+                    Color.clear.frame(width: 80, height: 36)
+                    Spacer(minLength: 0)
+                    stepButtons(.settings)
+                }
+            }
         }
     }
 
@@ -2713,11 +2824,19 @@ struct SeekBar<Accessory: View>: View {
     static var timeRow: CGFloat { 36 }
     /// The whole bar: the time's row, the gap under it, and the bar's own row.
     static var height: CGFloat { timeRow + 6 + 32 }
+    /// Split times (iPhone/iPad): the rows sit closer, logo row to bar to buttons.
+    static var splitHeight: CGFloat { timeRow + 0 + 20 }
     let clock: PlayerClock
     /// Playing with the controls showing: the bar follows the player every frame.
     let moving: Bool
     let hold: (Bool) -> Void
     let sought: () -> Void
+    /// The position and the length at the two ends of the bar itself, instead of together in the capsule
+    /// over its left end (the iPhone and iPad player; the Mac player keeps the capsule).
+    var splitTimes = false
+    /// At the left of the row over the bar, where the time capsule sat: the title's logo on
+    /// iPhone and iPad. Taller than the row, it bottom-aligns there and grows upward.
+    var leading: AnyView?
     /// Where the chapters start, in seconds: the handle ticks as it crosses one (#1600).
     var marks: [Double] = []
     /// Where the intro ends and the outro starts while skipping is on (#4420): a small dot on the bar at each.
@@ -2775,51 +2894,81 @@ struct SeekBar<Accessory: View>: View {
         GeometryReader { proxy in
             content(position, width: proxy.size.width)
         }
-        .frame(height: Self.height)
+        .frame(height: splitTimes ? Self.splitHeight : Self.height)
     }
 
     private func content(_ position: Double, width: CGFloat) -> some View {
         let duration = clock.duration
         let value = min(max(0, position), duration)
-        let x = duration > 0 ? width * value / duration : 0
+        // Split times sit at the bar's two ends, so the bar itself is narrower by their fixed widths
+        // (fixed, so it doesn't jump when the position gains a digit) and the gaps beside them.
+        let sideWidth: CGFloat = splitTimes ? (duration >= 3600 ? 58 : 42) : 0
+        let barWidth = max(0, width - (splitTimes ? sideWidth * 2 + 20 : 0))
+        let barLeading: CGFloat = splitTimes ? sideWidth + 10 : 0
+        let x = duration > 0 ? barWidth * value / duration : 0
         let held = drag != nil || sliding
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Text(Self.format(value) + " / " + Self.format(duration))
-                if sliding, let slideStart {
-                    let moved = value - slideStart
-                    Text((moved < 0 ? "\u{2212}" : "+") + Self.format(abs(moved))).foregroundStyle(.white.opacity(0.75))
+        return VStack(alignment: .leading, spacing: splitTimes ? 0 : 6) {
+            // With split times the capsule over the bar only carries a slide's movement and the
+            // fine-scrubbing label, beside the logo where the capsule sat; otherwise the row
+            // stays, so the buttons beside it (the accessory) keep their place.
+            HStack(spacing: 12) {
+                if let leading {
+                    leading.frame(height: Self.timeRow, alignment: .bottomLeading).offset(y: splitTimes ? -8 : 0)
                 }
-                if let speed = Self.fineLabel(fineness) { Text(speed).foregroundStyle(.white.opacity(0.75)) }
+                if !(splitTimes && !sliding && Self.fineLabel(fineness) == nil) {
+                    HStack(spacing: 8) {
+                        if !splitTimes { Text(Self.format(value) + " / " + Self.format(duration)) }
+                        if sliding, let slideStart {
+                            let moved = value - slideStart
+                            Text((moved < 0 ? "\u{2212}" : "+") + Self.format(abs(moved))).foregroundStyle(.white.opacity(0.75))
+                        }
+                        if let speed = Self.fineLabel(fineness) { Text(speed).foregroundStyle(.white.opacity(0.75)) }
+                    }
+                    .font(.footnote.monospacedDigit().weight(.medium))
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .playerSurface(.regular, in: Capsule())
+                }
+                Spacer(minLength: 0)
             }
-            .font(.footnote.monospacedDigit().weight(.medium))
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .playerSurface(.regular, in: Capsule())
             .frame(height: Self.timeRow)
             .accessibilityHidden(true)
-            ZStack(alignment: .leading) {
-                // The played part is an overlay, so it never sizes the bar: at the very end it is the bar's whole
-                // measured width, and as a child it held the bar (and the watch page around it) at the landscape
-                // width after leaving Full Screen (#1008).
-                Capsule().fill(.white.opacity(0.25)).frame(height: held ? 6 : 4)
-                    .overlay {
-                        BufferedTrack(ranges: clock.bufferedRanges, duration: duration).fill(.white.opacity(0.65))
-                            .clipShape(Capsule()).allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                    .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(0, x)) }
-                ProgressBarMark.marks(skipMarks, duration: duration, width: width)
-                Circle().fill(.white)
-                    .frame(width: held ? 24 : 14, height: held ? 24 : 14)
-                    .shadow(color: .black.opacity(0.35), radius: 3)
-                    .offset(x: x - (held ? 12 : 7))
+            HStack(spacing: 10) {
+                if splitTimes {
+                    Text(Self.format(value))
+                        .font(.footnote.monospacedDigit().weight(.medium))
+                        .frame(width: sideWidth, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+                ZStack(alignment: .leading) {
+                    // The played part is an overlay, so it never sizes the bar: at the very end it is the bar's whole
+                    // measured width, and as a child it held the bar (and the watch page around it) at the landscape
+                    // width after leaving Full Screen (#1008).
+                    Capsule().fill(.white.opacity(0.25)).frame(height: held ? 6 : 4)
+                        .overlay {
+                            BufferedTrack(ranges: clock.bufferedRanges, duration: duration).fill(.white.opacity(0.65))
+                                .clipShape(Capsule()).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                        .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: max(0, x)) }
+                    ProgressBarMark.marks(skipMarks, duration: duration, width: barWidth)
+                    Circle().fill(.white)
+                        .frame(width: held ? 24 : 14, height: held ? 24 : 14)
+                        .shadow(color: .black.opacity(0.35), radius: 3)
+                        .offset(x: x - (held ? 12 : 7))
+                }
+                .frame(maxWidth: .infinity, minHeight: splitTimes ? 20 : 32)
+                .contentShape(Rectangle())
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { changed($0, value: value, duration: duration) }
+                    .onEnded { ended($0) })
+                .animation(.spring(duration: 0.3, bounce: 0.3), value: held)
+                if splitTimes {
+                    Text(Self.format(duration))
+                        .font(.footnote.monospacedDigit().weight(.medium))
+                        .frame(width: sideWidth, alignment: .leading)
+                        .accessibilityHidden(true)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 32)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { changed($0, value: value, duration: duration) }
-                .onEnded { ended($0) })
-            .animation(.spring(duration: 0.3, bounce: 0.3), value: held)
         }
         // The frame at the finger, above the time, centred on the handle and kept on screen.
         .overlay(alignment: .topLeading) {
@@ -2832,7 +2981,7 @@ struct SeekBar<Accessory: View>: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8), lineWidth: 1))
                     .shadow(color: .black.opacity(0.4), radius: 6)
-                    .offset(x: min(max(0, x - size.width / 2), max(0, width - size.width)), y: -size.height - 8)
+                    .offset(x: min(max(0, barLeading + x - size.width / 2), max(0, width - size.width)), y: -size.height - 8)
                     .transition(.opacity)
                     .allowsHitTesting(false)
             }
@@ -3069,8 +3218,8 @@ private struct PlayerTitle: View {
     private var styled: AttributedString {
         var name = AttributedString(title.name), tail = AttributedString(title.tail)
         name.font = .headline
-        tail.font = .subheadline
-        tail.foregroundColor = .white.opacity(0.65)
+        tail.font = .footnote.weight(.medium)
+        tail.foregroundColor = .white.opacity(0.6)
         return name + tail
     }
 
