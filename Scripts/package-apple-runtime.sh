@@ -32,7 +32,7 @@ if [ -n "${APPLE_RUNTIME_HOST_JDK:-}" ] && { [ ! -x "$HOST/bin/jlink" ] || [ ! -
   exit 1
 fi
 if [ ! -x "$HOST/bin/jlink" ]; then
- (cd "$WORK/openjdk-mobile" && sh configure --with-conf-name=macosx-host --disable-warnings-as-errors --with-boot-jdk="$BOOT" && make CONF=macosx-host JOBS="${JOBS:-4}" jdk-image)
+ (cd "$WORK/openjdk-mobile" && CPP="clang -E" CXXCPP="clang++ -E" sh configure --with-conf-name=macosx-host --disable-warnings-as-errors --with-boot-jdk="$BOOT" && make CONF=macosx-host JOBS="${JOBS:-4}" jdk-image)
 fi
 # jdk.charsets carries GBK/GB2312/GB18030/Big5, which many Chinese source sites still serve.
 MODULES=java.base,java.management,java.logging,java.naming,java.security.sasl,java.xml,jdk.zipfs,jdk.httpserver,jdk.unsupported,jdk.charsets

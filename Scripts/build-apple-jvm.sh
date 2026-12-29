@@ -60,7 +60,8 @@ cd "$SOURCE"
 # -arch arm64 is explicit: on an Intel build Mac clang otherwise defaults
 # to x86_64 and configure's compiler test cannot link against the iOS
 # sysroot (run 50799753801).
-sh configure --with-conf-name="$CONF" --disable-warnings-as-errors \
+# CPP explicit: configure otherwise picks /lib/cpp, absent on macOS 26 (run 52518948873).
+CPP="clang -E" CXXCPP="clang++ -E" sh configure --with-conf-name="$CONF" --disable-warnings-as-errors \
   --openjdk-target=aarch64-macos-ios --with-jvm-variants=zero --with-boot-jdk="$BOOT" \
   --with-libffi-include="$FFI/include" --with-libffi-lib="$FFI/lib" \
   --with-cups-include="$SUPPORT/cups-2.3.6" --with-sysroot="$SYSROOT" \
