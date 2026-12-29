@@ -61,7 +61,7 @@ cd "$SOURCE"
 # to x86_64 and configure's compiler test cannot link against the iOS
 # sysroot (run 50799753801).
 # CPP explicit: configure otherwise picks /lib/cpp, absent on macOS 26 (run 52518948873).
-CPP="clang -E" CXXCPP="clang++ -E" sh configure --with-conf-name="$CONF" --disable-warnings-as-errors \
+CPP="clang -E -arch arm64 -isysroot $SYSROOT $MINIMUM" CXXCPP="clang++ -E -arch arm64 -isysroot $SYSROOT $MINIMUM" sh configure --with-conf-name="$CONF" --disable-warnings-as-errors \
   --openjdk-target=aarch64-macos-ios --with-jvm-variants=zero --with-boot-jdk="$BOOT" \
   --with-libffi-include="$FFI/include" --with-libffi-lib="$FFI/lib" \
   --with-cups-include="$SUPPORT/cups-2.3.6" --with-sysroot="$SYSROOT" \
