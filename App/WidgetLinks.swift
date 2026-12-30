@@ -43,16 +43,16 @@ import WidgetData
             }
             return
         }
-        let music = store.music
+        let session = store.music
         switch command {
         case .toggle:
-            if music.track != nil { music.toggle() } else { play(store) }
+            if session.track != nil { session.toggle() } else { play(store) }
         case .play:
-            if music.track != nil { if !music.isPlaying { music.toggle() } } else { play(store) }
+            if session.track != nil { if !session.isPlaying { session.toggle() } } else { play(store) }
         case .pause:
-            if music.isPlaying { music.pause() }
-        case .next: music.next()
-        case .previous: music.previous()
+            if session.isPlaying { session.pause() }
+        case .next: session.next()
+        case .previous: session.previous()
         case .playLiked: playLiked(store, shuffled: false)
         case .shuffleLiked: playLiked(store, shuffled: true)
         }
