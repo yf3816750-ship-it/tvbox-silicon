@@ -263,7 +263,7 @@ actor QuarkFiles {
     /// One folder of a share: its videos in episode order, and the folders in it.
     private func sharedFolder(_ link: QuarkShareLink, stoken: String, folder: SharedFolder, signed: Bool) async throws -> SharedListing {
         let items = try await shareFolder(link, stoken: stoken, folder: folder.fid, signed: signed)
-        let videos = items.compactMap(Self.sharedVideo).map { video in
+        let videos: [SharedVideo] = items.compactMap(Self.sharedVideo).map { video in
             var video = video
             video.folder = folder.path
             return video
